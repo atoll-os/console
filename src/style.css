@@ -45,26 +45,55 @@ kgx-tab .top-bar {
 }
 
 .terminal-window.root .top-bar.raised,
+.terminal-window.root .bottom-bar.raised,
 .terminal-window.remote .top-bar.raised,
-.terminal-window.playbox .top-bar.raised {
+.terminal-window.remote .bottom-bar.raised,
+.terminal-window.playbox .top-bar.raised,
+.terminal-window.playbox .bottom-bar.raised {
   --accent-bg-color: color-mix(in srgb, currentColor 75%, transparent);
   --accent-color: oklab(from var(--accent-bg-color) var(--standalone-color-oklab));
 }
 
 .terminal-window.root .top-bar.raised popover,
+.terminal-window.root .bottom-bar.raised popover,
 .terminal-window.remote .top-bar.raised popover,
-.terminal-window.playbox .top-bar.raised popover {
+.terminal-window.remote .bottom-bar.raised popover,
+.terminal-window.playbox .top-bar.raised popover,
+.terminal-window.playbox .bottom-bar.raised popover {
   --accent-bg-color: var(--system-accent);
   --accent-color: oklab(from var(--accent-bg-color) var(--standalone-color-oklab));
 }
 
-.terminal-window.bell .top-bar.raised {
+.terminal-window.bell .top-bar.raised,
+.terminal-window.bell .bottom-bar.raised {
   animation: bell 0.5s ease-out;
 }
 
 .terminal-window vte-terminal {
   padding-left: 6px;
   padding-right: 6px;
+}
+
+/* A phone: 48 px for a finger */
+.terminal-window.handheld fullscreenbox headerbar {
+  min-height: 48px;
+}
+
+.terminal-window.handheld fullscreenbox headerbar > windowhandle > box {
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+.terminal-window.handheld fullscreenbox headerbar box > button:not(.titlebutton),
+.terminal-window.handheld fullscreenbox headerbar box > menubutton > button,
+.terminal-window.handheld fullscreenbox headerbar tabbutton > button {
+  min-width: 48px;
+  min-height: 48px;
+  padding: 0;
+}
+
+.terminal-window.handheld popover.menu modelbutton {
+  min-height: 44px;
 }
 
 /* Taken from nautilus */

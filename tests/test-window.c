@@ -18,6 +18,8 @@
 
 #include "kgx-config.h"
 
+#include <adwaita.h>
+
 #include "kgx-application.h"
 #include "kgx-ignore-deprecations.h"
 #include "kgx-locale.h"
@@ -161,6 +163,80 @@ test_window_floating (void)
 
   g_object_get (window, "floating", &floating, NULL);
   g_assert_false (floating);
+
+  gtk_window_destroy (GTK_WINDOW (window));
+}
+
+
+static GtkWidget *
+find_header_bar (GtkWidget *widget)
+{
+  if (ADW_IS_HEADER_BAR (widget) &&
+      gtk_widget_get_ancestor (widget, g_type_from_name ("KgxFullscreenBox"))) {
+    return widget;
+  }
+
+  for (GtkWidget *child = gtk_widget_get_first_child (widget);
+       child;
+       child = gtk_widget_get_next_sibling (child)) {
+    GtkWidget *found = find_header_bar (child);
+
+    if (found) {
+      return found;
+    }
+  }
+
+  return NULL;
+}
+
+
+static gboolean
+header_bar_is_at_bottom (KgxWindow *window)
+{
+  GtkWidget *bar = find_header_bar (GTK_WIDGET (window));
+  graphene_rect_t bounds;
+
+  g_assert_nonnull (bar);
+  g_assert_true (gtk_widget_compute_bounds (bar, GTK_WIDGET (window), &bounds));
+
+  return bounds.origin.y > gtk_widget_get_height (GTK_WIDGET (window)) / 2;
+}
+
+
+static void
+test_window_handheld (void)
+{
+  g_autoptr (KgxApplication) app = g_object_new (KGX_TYPE_APPLICATION, NULL);
+  g_autoptr (KgxWindow) window =
+    g_object_ref (g_object_new (KGX_TYPE_WINDOW, NULL));
+  gboolean handheld;
+
+  gtk_window_set_default_size (GTK_WINDOW (window), 360, 600);
+  gtk_window_present (GTK_WINDOW (window));
+  kgx_test_flush_widget (GTK_WIDGET (window));
+
+  /* Narrow, but one of several windows on a desktop */
+  g_object_set (window, "floating", TRUE, NULL);
+  kgx_test_flush_widget (GTK_WIDGET (window));
+  g_object_get (window, "handheld", &handheld, NULL);
+  g_assert_false (handheld);
+  g_assert_false (header_bar_is_at_bottom (window));
+
+  /* The only one, as on a phone */
+  g_object_set (window, "floating", FALSE, NULL);
+  kgx_test_flush_widget (GTK_WIDGET (window));
+  g_object_get (window, "handheld", &handheld, NULL);
+  g_assert_true (handheld);
+  g_assert_true (gtk_widget_has_css_class (GTK_WIDGET (window), "handheld"));
+  g_assert_true (header_bar_is_at_bottom (window));
+
+  /* Wide: the phone lies on its side, or it was no phone */
+  g_object_set (window, "width-request", 460, NULL);
+  kgx_test_flush_widget (GTK_WIDGET (window));
+  g_object_get (window, "handheld", &handheld, NULL);
+  g_assert_false (handheld);
+  g_assert_false (gtk_widget_has_css_class (GTK_WIDGET (window), "handheld"));
+  g_assert_false (header_bar_is_at_bottom (window));
 
   gtk_window_destroy (GTK_WINDOW (window));
 }
@@ -575,6 +651,7 @@ main (int argc, char *argv[])
   g_test_add_func ("/kgx/window/settings/direct", test_window_settings_direct);
   g_test_add_func ("/kgx/window/search-mode", test_window_search_mode);
   g_test_add_func ("/kgx/window/floating", test_window_floating);
+  g_test_add_func ("/kgx/window/handheld", test_window_handheld);
   g_test_add_func ("/kgx/window/translucent/direct", test_window_translucent_direct);
   g_test_add_func ("/kgx/window/translucent/derived", test_window_translucent_derived);
   g_test_add_func ("/kgx/window/realize-unrealize", test_window_realize_unrealize);
