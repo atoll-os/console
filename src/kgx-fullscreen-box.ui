@@ -10,6 +10,7 @@
     <property name="child">
       <object class="AdwToolbarView" id="toolbar_view">
         <property name="top-bar-style">raised</property>
+        <property name="bottom-bar-style">raised</property>
         <property name="content" bind-source="KgxFullscreenBox" bind-property="content"
           bind-flags="sync-create" />
         <style>

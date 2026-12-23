@@ -39,6 +39,7 @@ struct _KgxFullscreenBox {
 
   gboolean        fullscreen;
   gboolean        autohide;
+  gboolean        bars_at_bottom;
   GtkWidget      *content;
   GtkWidget      *last_focus;
 
@@ -63,6 +64,7 @@ enum {
   PROP_0,
   PROP_FULLSCREEN,
   PROP_AUTOHIDE,
+  PROP_BARS_AT_BOTTOM,
   PROP_CONTENT,
   PROP_LAST_FOCUS,
   LAST_PROP
@@ -85,12 +87,20 @@ kgx_fullscreen_box_dispose (GObject *object)
 }
 
 
-static inline double
-get_titlebar_area_height (KgxFullscreenBox *self)
+static inline gboolean
+is_in_titlebar_area (KgxFullscreenBox *self, double y)
 {
-  double height = adw_toolbar_view_get_top_bar_height (self->toolbar_view);
+  double height;
 
-  return MAX (height, SHOW_HEADERBAR_DISTANCE_PX);
+  if (self->bars_at_bottom) {
+    height = adw_toolbar_view_get_bottom_bar_height (self->toolbar_view);
+
+    return y >= gtk_widget_get_height (GTK_WIDGET (self)) - MAX (height, SHOW_HEADERBAR_DISTANCE_PX);
+  }
+
+  height = adw_toolbar_view_get_top_bar_height (self->toolbar_view);
+
+  return y <= MAX (height, SHOW_HEADERBAR_DISTANCE_PX);
 }
 
 
@@ -193,7 +203,7 @@ update (KgxFullscreenBox *self,
     return;
   }
 
-  if (!self->is_touch && self->last_y <= get_titlebar_area_height (self)) {
+  if (!self->is_touch && is_in_titlebar_area (self, self->last_y)) {
     show_ui (self);
     return;
   }
@@ -204,6 +214,35 @@ update (KgxFullscreenBox *self,
     hide_ui (self);
   } else {
     start_hide_timeout (self);
+  }
+}
+
+
+static void
+update_extend_content (KgxFullscreenBox *self)
+{
+  gboolean extend = self->fullscreen && self->autohide;
+
+  adw_toolbar_view_set_extend_content_to_top_edge (self->toolbar_view,
+                                                   extend && !self->bars_at_bottom);
+  adw_toolbar_view_set_extend_content_to_bottom_edge (self->toolbar_view,
+                                                      extend && self->bars_at_bottom);
+}
+
+
+static void
+move_bars (KgxFullscreenBox *self)
+{
+  /* The list has the last bar first */
+  for (GList *l = g_list_last (self->headers); l; l = l->prev) {
+    g_autoptr (GtkWidget) bar = g_object_ref (l->data);
+
+    adw_toolbar_view_remove (self->toolbar_view, bar);
+    if (self->bars_at_bottom) {
+      adw_toolbar_view_add_bottom_bar (self->toolbar_view, bar);
+    } else {
+      adw_toolbar_view_add_top_bar (self->toolbar_view, bar);
+    }
   }
 }
 
@@ -220,8 +259,7 @@ kgx_fullscreen_box_set_property (GObject      *object,
     case PROP_FULLSCREEN:
       if (kgx_set_boolean_prop (object, pspec, &self->fullscreen, value) &&
           self->autohide) {
-        adw_toolbar_view_set_extend_content_to_top_edge (self->toolbar_view,
-                                                         self->fullscreen);
+        update_extend_content (self);
 
         if (self->fullscreen) {
           update (self, FALSE);
@@ -238,6 +276,12 @@ kgx_fullscreen_box_set_property (GObject      *object,
         } else {
           show_ui (self);
         }
+      }
+      break;
+    case PROP_BARS_AT_BOTTOM:
+      if (kgx_set_boolean_prop (object, pspec, &self->bars_at_bottom, value)) {
+        move_bars (self);
+        update_extend_content (self);
       }
       break;
     case PROP_CONTENT:
@@ -271,6 +315,9 @@ kgx_fullscreen_box_get_property (GObject    *object,
       break;
     case PROP_AUTOHIDE:
       g_value_set_boolean (value, self->autohide);
+      break;
+    case PROP_BARS_AT_BOTTOM:
+      g_value_set_boolean (value, self->bars_at_bottom);
       break;
     case PROP_CONTENT:
       g_value_set_object (value, self->content);
@@ -315,7 +362,7 @@ pressed (KgxFullscreenBox *self,
 
   self->is_touch = TRUE;
 
-  if (y > get_titlebar_area_height (self)) {
+  if (!is_in_titlebar_area (self, y)) {
     update (self, TRUE);
   }
 }
@@ -339,6 +386,16 @@ kgx_fullscreen_box_class_init (KgxFullscreenBoxClass *klass)
   pspecs[PROP_AUTOHIDE] =
     g_param_spec_boolean ("autohide", NULL, NULL,
                           TRUE,
+                          G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
+
+  /**
+   * KgxFullscreenBox:bars-at-bottom:
+   *
+   * Have the bars below the content, where a thumb gets to them
+   */
+  pspecs[PROP_BARS_AT_BOTTOM] =
+    g_param_spec_boolean ("bars-at-bottom", NULL, NULL,
+                          FALSE,
                           G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
 
   pspecs[PROP_CONTENT] =

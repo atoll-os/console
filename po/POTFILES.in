@@ -12,6 +12,7 @@ src/kgx-pages.c
 src/kgx-pages.ui
 src/kgx-paste-dialog.c
 src/kgx-process.c
+src/kgx-select-dialog.ui
 src/kgx-simple-tab.c
 src/kgx-spad.c
 src/kgx-spad.ui

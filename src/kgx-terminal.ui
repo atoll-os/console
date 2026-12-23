@@ -26,6 +26,11 @@
         <attribute name="hidden-when">action-disabled</attribute>
       </item>
       <item>
+        <attribute name="label" translatable="yes">Select _Text…</attribute>
+        <attribute name="action">term.select-text</attribute>
+        <attribute name="hidden-when">action-disabled</attribute>
+      </item>
+      <item>
         <attribute name="label" translatable="yes">_Select All</attribute>
         <attribute name="action">term.select-all</attribute>
         <attribute name="hidden-when">action-disabled</attribute>
@@ -144,6 +149,14 @@
         <property name="propagation-phase">capture</property>
         <property name="flags">vertical|discrete</property>
         <signal name="scroll" handler="scroll" />
+      </object>
+    </child>
+    <child>
+      <object class="GtkGestureZoom">
+        <property name="name">kgx-terminal-pinch</property>
+        <property name="propagation-phase">capture</property>
+        <signal name="begin" handler="pinch_begin" />
+        <signal name="scale-changed" handler="pinch_scale_changed" />
       </object>
     </child>
   </template>

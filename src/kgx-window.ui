@@ -61,6 +61,7 @@
       </closure>
     </binding>
     <signal name="notify::fullscreened" handler="fullscreened_changed" swapped="yes" />
+    <signal name="notify::floating" handler="update_handheld" swapped="yes" />
     <property name="width-request">360</property>
     <property name="height-request">294</property>
     <property name="content">
@@ -77,6 +78,8 @@
         <signal name="create-tab" handler="create_tab_cb" swapped="yes" />
         <property name="child">
           <object class="KgxFullscreenBox">
+            <property name="bars-at-bottom" bind-source="KgxWindow" bind-property="handheld"
+              bind-flags="sync-create" />
             <property name="fullscreen" bind-source="KgxWindow" bind-property="fullscreened"
               bind-flags="sync-create" />
             <property name="autohide" bind-source="primary_menu_popover" bind-property="visible"

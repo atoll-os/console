@@ -101,6 +101,34 @@ test_settings_font_scale_get_set (Fixture *fixture, gconstpointer unused)
 
 
 static void
+test_settings_font_scale_pinch (Fixture *fixture, gconstpointer unused)
+{
+  g_autoptr (KgxSettings) settings = g_object_new (KGX_TYPE_SETTINGS, NULL);
+  double scale = -1.0;
+
+  /* From where the pinch began, not from where the last step got to */
+  kgx_settings_pinch_scale (settings, 1.2, 1.1);
+  kgx_settings_pinch_scale (settings, 1.2, 1.5);
+  g_object_get (settings, "font-scale", &scale, NULL);
+  g_assert_cmpfloat_with_epsilon (scale, 1.8, 0.0001);
+
+  /* In steps */
+  kgx_settings_pinch_scale (settings, 1.0, 1.02);
+  g_object_get (settings, "font-scale", &scale, NULL);
+  g_assert_cmpfloat_with_epsilon (scale, 1.0, 0.0001);
+
+  /* Within the limits */
+  kgx_settings_pinch_scale (settings, 1.0, 100);
+  g_object_get (settings, "font-scale", &scale, NULL);
+  g_assert_cmpfloat_with_epsilon (scale, KGX_FONT_SCALE_MAX, 0.0001);
+
+  kgx_settings_pinch_scale (settings, 1.0, 0.01);
+  g_object_get (settings, "font-scale", &scale, NULL);
+  g_assert_cmpfloat_with_epsilon (scale, KGX_FONT_SCALE_MIN, 0.0001);
+}
+
+
+static void
 test_settings_font_scale_increase (Fixture *fixture, gconstpointer unused)
 {
   g_autoptr (KgxSettings) settings = g_object_new (KGX_TYPE_SETTINGS, NULL);
@@ -764,6 +792,7 @@ main (int argc, char *argv[])
 
   fixtured_test ("/kgx/settings/new-destroy", NULL, test_settings_new_destroy);
   fixtured_test ("/kgx/settings/font-scale/get-set", NULL, test_settings_font_scale_get_set);
+  fixtured_test ("/kgx/settings/font-scale/pinch", NULL, test_settings_font_scale_pinch);
   fixtured_test ("/kgx/settings/font-scale/increase", NULL, test_settings_font_scale_increase);
   fixtured_test ("/kgx/settings/font-scale/decrease", NULL, test_settings_font_scale_decrease);
   fixtured_test ("/kgx/settings/font-scale/reset", NULL, test_settings_font_scale_reset);

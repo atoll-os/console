@@ -43,6 +43,8 @@ kgx_sources = files(
   'kgx-proxy-info.c',
   'kgx-proxy-info.h',
   'kgx-remote.h',
+  'kgx-select-dialog.c',
+  'kgx-select-dialog.h',
   'kgx-settings.c',
   'kgx-settings.h',
   'kgx-shared-closures.h',

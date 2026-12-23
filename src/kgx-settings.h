@@ -68,6 +68,13 @@ typedef enum /*< enum,prefix=KGX >*/ {
 #define KGX_FONT_SCALE_DEFAULT 1.0
 
 
+/**
+ * KGX_FONT_SCALE_PINCH_STEP:
+ * The steps in which a pinch changes the font scale/zoom
+ */
+#define KGX_FONT_SCALE_PINCH_STEP 0.05
+
+
 #define KGX_TYPE_SETTINGS kgx_settings_get_type ()
 
 G_DECLARE_FINAL_TYPE (KgxSettings, kgx_settings, KGX, SETTINGS, GObject)
@@ -75,6 +82,9 @@ G_DECLARE_FINAL_TYPE (KgxSettings, kgx_settings, KGX, SETTINGS, GObject)
 void                  kgx_settings_increase_scale    (KgxSettings       *self);
 void                  kgx_settings_decrease_scale    (KgxSettings       *self);
 void                  kgx_settings_reset_scale       (KgxSettings       *self);
+void                  kgx_settings_pinch_scale       (KgxSettings       *self,
+                                                      double             start,
+                                                      double             factor);
 GStrv                 kgx_settings_get_shell         (KgxSettings       *self);
 void                  kgx_settings_set_custom_shell  (KgxSettings       *self,
                                                       const char *const *shell);

@@ -47,6 +47,8 @@ struct _KgxWindowPrivate {
   gboolean              search_enabled;
   gboolean              floating;
   gboolean              translucent;
+  gboolean              narrow;
+  gboolean              handheld;
 
   gboolean              close_anyway;
 
@@ -69,6 +71,7 @@ enum {
   PROP_SEARCH_MODE_ENABLED,
   PROP_FLOATING,
   PROP_TRANSLUCENT,
+  PROP_HANDHELD,
   LAST_PROP
 };
 static GParamSpec *pspecs[LAST_PROP] = { NULL, };
@@ -142,6 +145,9 @@ kgx_window_get_property (GObject    *object,
       break;
     case PROP_TRANSLUCENT:
       g_value_set_boolean (value, priv->translucent);
+      break;
+    case PROP_HANDHELD:
+      g_value_set_boolean (value, priv->handheld);
       break;
     KGX_INVALID_PROP (object, property_id, pspec);
   }
@@ -388,8 +394,35 @@ create_tab_cb (KgxWindow *self)
 
 
 static void
+update_handheld (KgxWindow *self)
+{
+  KgxWindowPrivate *priv = kgx_window_get_instance_private (self);
+  gboolean handheld = priv->narrow && !priv->floating;
+
+  if (priv->handheld == handheld) {
+    return;
+  }
+
+  priv->handheld = handheld;
+
+  if (handheld) {
+    gtk_widget_add_css_class (GTK_WIDGET (self), KGX_WINDOW_STYLE_HANDHELD);
+  } else {
+    gtk_widget_remove_css_class (GTK_WIDGET (self), KGX_WINDOW_STYLE_HANDHELD);
+  }
+
+  g_object_notify_by_pspec (G_OBJECT (self), pspecs[PROP_HANDHELD]);
+}
+
+
+static void
 breakpoint_applied (KgxWindow *self)
 {
+  KgxWindowPrivate *priv = kgx_window_get_instance_private (self);
+
+  priv->narrow = TRUE;
+  update_handheld (self);
+
   gtk_widget_action_set_enabled (GTK_WIDGET (self),
                                  "win.show-tabs-desktop",
                                  FALSE);
@@ -404,6 +437,9 @@ breakpoint_unapplied (KgxWindow *self)
   gtk_widget_action_set_enabled (GTK_WIDGET (self),
                                  "win.show-tabs-desktop",
                                  TRUE);
+
+  priv->narrow = FALSE;
+  update_handheld (self);
 
   if (kgx_pages_count (KGX_PAGES (priv->pages)) > 0) {
     adw_tab_overview_set_open (ADW_TAB_OVERVIEW (priv->tab_overview), FALSE);
@@ -547,6 +583,17 @@ kgx_window_class_init (KgxWindowClass *klass)
                           FALSE,
                           G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY);
 
+  /**
+   * KgxWindow:handheld:
+   *
+   * The window has a narrow screen to itself, as on a phone: the bar goes to
+   * the bottom, and what is tapped gets the size of a finger
+   */
+  pspecs[PROP_HANDHELD] =
+    g_param_spec_boolean ("handheld", NULL, NULL,
+                          FALSE,
+                          G_PARAM_READABLE | G_PARAM_STATIC_STRINGS);
+
   g_object_class_install_properties (object_class, LAST_PROP, pspecs);
 
   gtk_widget_class_install_property_action (widget_class,
@@ -577,6 +624,7 @@ kgx_window_class_init (KgxWindowClass *klass)
   gtk_widget_class_bind_template_callback (widget_class, ringing_changed);
   gtk_widget_class_bind_template_callback (widget_class, extra_drag_drop);
   gtk_widget_class_bind_template_callback (widget_class, create_tab_cb);
+  gtk_widget_class_bind_template_callback (widget_class, update_handheld);
   gtk_widget_class_bind_template_callback (widget_class, breakpoint_applied);
   gtk_widget_class_bind_template_callback (widget_class, breakpoint_unapplied);
 

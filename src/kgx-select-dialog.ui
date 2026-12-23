@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<interface>
+  <requires lib="gtk" version="4.0" />
+  <template class="KgxSelectDialog" parent="AdwDialog">
+    <property name="title" translatable="yes">Select Text</property>
+    <property name="content-width">640</property>
+    <property name="content-height">640</property>
+    <property name="focus-widget">text_view</property>
+    <property name="child">
+      <object class="AdwToolbarView">
+        <property name="top-bar-style">raised</property>
+        <property name="bottom-bar-style">raised</property>
+        <child type="top">
+          <object class="AdwHeaderBar" />
+        </child>
+        <property name="content">
+          <object class="GtkScrolledWindow">
+            <property name="hscrollbar-policy">never</property>
+            <property name="child">
+              <object class="GtkTextView" id="text_view">
+                <property name="editable">False</property>
+                <property name="cursor-visible">False</property>
+                <property name="monospace">True</property>
+                <property name="wrap-mode">char</property>
+                <property name="left-margin">12</property>
+                <property name="right-margin">12</property>
+                <property name="top-margin">12</property>
+                <property name="bottom-margin">24</property>
+                <property name="buffer">
+                  <object class="GtkTextBuffer" id="buffer">
+                    <signal name="notify::has-selection" handler="has_selection_changed" swapped="yes" />
+                  </object>
+                </property>
+                <child>
+                  <object class="GtkGestureLongPress">
+                    <property name="touch-only">True</property>
+                    <property name="propagation-phase">capture</property>
+                    <signal name="pressed" handler="long_pressed" swapped="yes" />
+                  </object>
+                </child>
+              </object>
+            </property>
+          </object>
+        </property>
+        <child type="bottom">
+          <object class="GtkBox">
+            <property name="homogeneous">True</property>
+            <property name="spacing">12</property>
+            <style>
+              <class name="select-actions" />
+            </style>
+            <child>
+              <object class="GtkButton">
+                <property name="action-name">select.all</property>
+                <property name="label" translatable="yes">Select _All</property>
+                <property name="use-underline">True</property>
+                <property name="can-shrink">True</property>
+              </object>
+            </child>
+            <child>
+              <object class="GtkButton">
+                <property name="action-name">select.copy</property>
+                <property name="label" translatable="yes">_Copy</property>
+                <property name="use-underline">True</property>
+                <property name="can-shrink">True</property>
+                <style>
+                  <class name="suggested-action" />
+                </style>
+              </object>
+            </child>
+          </object>
+        </child>
+      </object>
+    </property>
+  </template>
+</interface>

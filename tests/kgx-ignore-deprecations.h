@@ -60,7 +60,7 @@ kgx_ignore_deprecation_new (const char *first, ...)
 {
   KgxIgnoreDeprecation *self = g_new0 (KgxIgnoreDeprecation, 1);
   g_autoptr (GError) error = NULL;
-  g_autoptr (GString) pattern = g_string_new ("The property (");
+  g_autoptr (GString) pattern = g_string_new ("The (?:property|signal) (");
   g_autofree char *first_escaped = g_regex_escape_string (first, -1);
   va_list args;
 
@@ -92,7 +92,7 @@ kgx_ignore_deprecation_new (const char *first, ...)
 
   self->old_flags = g_log_get_always_fatal ();
 
-  /* Drop warnings from fatal mask so we can ignore property deprecations */
+  /* Drop warnings from fatal mask so we can ignore deprecations */
   g_log_set_always_fatal (self->old_flags & (~G_LOG_LEVEL_WARNING));
 
   self->real_log_func =

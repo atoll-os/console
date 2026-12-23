@@ -18,6 +18,8 @@
 
 #include "kgx-config.h"
 
+#include <math.h>
+
 #include <gio/gio.h>
 #include <vte/vte.h>
 
@@ -625,6 +627,30 @@ kgx_settings_reset_scale (KgxSettings *self)
   g_return_if_fail (KGX_IS_SETTINGS (self));
 
   update_scale (self, KGX_FONT_SCALE_DEFAULT);
+}
+
+
+/**
+ * kgx_settings_pinch_scale:
+ * @self: the #KgxSettings
+ * @start: the font scale the pinch began with
+ * @factor: how far the fingers moved apart since then
+ *
+ * Follow a pinch gesture, in steps of %KGX_FONT_SCALE_PINCH_STEP: every step
+ * gives the terminal a new size, which the program in it has to answer
+ */
+void
+kgx_settings_pinch_scale (KgxSettings *self,
+                          double       start,
+                          double       factor)
+{
+  double steps;
+
+  g_return_if_fail (KGX_IS_SETTINGS (self));
+
+  steps = round (start * factor / KGX_FONT_SCALE_PINCH_STEP);
+
+  update_scale (self, steps * KGX_FONT_SCALE_PINCH_STEP);
 }
 
 
