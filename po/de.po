@@ -514,6 +514,18 @@ msgstr "_Kopieren"
 msgid "_Select All"
 msgstr "_Alle auswählen"
 
+#: src/kgx-terminal.ui:28
+msgid "Select _Text…"
+msgstr "_Text auswählen …"
+
+#: src/kgx-select-dialog.ui:5
+msgid "Select Text"
+msgstr "Text auswählen"
+
+#: src/kgx-select-dialog.ui:52
+msgid "Select _All"
+msgstr "_Alles auswählen"
+
 #: src/kgx-terminal.ui:36 src/kgx-window.ui:285
 msgid "Leave _Fullscreen"
 msgstr "V_ollbild verlassen"
