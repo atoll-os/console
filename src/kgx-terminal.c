@@ -87,6 +87,8 @@ struct _KgxTerminal {
   /* Hyperlinks */
   char       *current_url;
   int         match_id[KGX_TERMINAL_N_LINK_REGEX];
+
+  double      pinch_start;
 };
 
 
@@ -826,6 +828,32 @@ scroll (GtkEventControllerScroll *scroll,
 
 
 static void
+pinch_begin (GtkGesture       *gesture,
+             GdkEventSequence *sequence,
+             KgxTerminal      *self)
+{
+  if (!self->settings) {
+    gtk_gesture_set_state (gesture, GTK_EVENT_SEQUENCE_DENIED);
+    return;
+  }
+
+  g_object_get (self->settings, "font-scale", &self->pinch_start, NULL);
+
+  /* Two fingers are a pinch: no scrolling, no long press */
+  gtk_gesture_set_state (gesture, GTK_EVENT_SEQUENCE_CLAIMED);
+}
+
+
+static void
+pinch_scale_changed (GtkGestureZoom *gesture,
+                     double          factor,
+                     KgxTerminal    *self)
+{
+  kgx_settings_pinch_scale (self->settings, self->pinch_start, factor);
+}
+
+
+static void
 kgx_terminal_class_init (KgxTerminalClass *klass)
 {
   GObjectClass *object_class = G_OBJECT_CLASS (klass);
@@ -899,6 +927,8 @@ kgx_terminal_class_init (KgxTerminalClass *klass)
   gtk_widget_class_bind_template_callback (widget_class, setup_context_menu);
   gtk_widget_class_bind_template_callback (widget_class, pressed);
   gtk_widget_class_bind_template_callback (widget_class, scroll);
+  gtk_widget_class_bind_template_callback (widget_class, pinch_begin);
+  gtk_widget_class_bind_template_callback (widget_class, pinch_scale_changed);
   gtk_widget_class_bind_template_callback (widget_class, kgx_style_manager_for_display);
   gtk_widget_class_bind_template_callback (widget_class, kgx_enum_is);
 

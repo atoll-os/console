@@ -146,5 +146,13 @@
         <signal name="scroll" handler="scroll" />
       </object>
     </child>
+    <child>
+      <object class="GtkGestureZoom">
+        <property name="name">kgx-terminal-pinch</property>
+        <property name="propagation-phase">capture</property>
+        <signal name="begin" handler="pinch_begin" />
+        <signal name="scale-changed" handler="pinch_scale_changed" />
+      </object>
+    </child>
   </template>
 </interface>
