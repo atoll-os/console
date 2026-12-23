@@ -102,6 +102,14 @@ kgx-tab .top-bar {
   margin: 0;
 }
 
+.select-actions {
+  padding: 6px 12px;
+}
+
+.select-actions button {
+  min-height: 38px;
+}
+
 /* Taken from nautilus */
 .floating-bar {
   padding: 3px 8px;

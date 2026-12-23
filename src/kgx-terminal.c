@@ -27,6 +27,7 @@
 #include "kgx-despatcher.h"
 #include "kgx-marshals.h"
 #include "kgx-paste-dialog.h"
+#include "kgx-select-dialog.h"
 #include "kgx-settings.h"
 #include "kgx-shared-closures.h"
 #include "kgx-spad-source.h"
@@ -68,6 +69,9 @@ static const char *links[KGX_TERMINAL_N_LINK_REGEX] = {
 
 /*       Regex adapted from TerminalWidget.vala in Pantheon Terminal       */
 
+/* As much as somebody scrolls back through with a finger */
+#define KGX_TERMINAL_TEXT_ROWS 1000
+
 /**
  * KgxTerminal:
  * @current_url: the address under the cursor
@@ -89,6 +93,11 @@ struct _KgxTerminal {
   int         match_id[KGX_TERMINAL_N_LINK_REGEX];
 
   double      pinch_start;
+
+  /* The last press */
+  gboolean    is_touch;
+  double      press_x;
+  double      press_y;
 };
 
 
@@ -545,6 +554,25 @@ select_all_activated (KgxTerminal *self)
 }
 
 
+static void
+select_text_activated (KgxTerminal *self)
+{
+  g_autoptr (PangoFontDescription) font = NULL;
+  g_autofree char *text = NULL;
+  double font_scale = KGX_FONT_SCALE_DEFAULT;
+  int offset;
+
+  if (self->settings) {
+    g_object_get (self->settings, "font", &font, "font-scale", &font_scale, NULL);
+  }
+
+  text = kgx_terminal_dup_text_at (self, self->press_x, self->press_y, &offset);
+
+  adw_dialog_present (kgx_select_dialog_new (text, offset, font, font_scale),
+                      GTK_WIDGET (self));
+}
+
+
 struct _ShowInData {
   KgxTerminal *terminal;
   char        *uri;
@@ -774,6 +802,11 @@ setup_context_menu (KgxTerminal *self, VteEventContext *context)
 
   gtk_widget_action_set_enabled (GTK_WIDGET (self), "term.open-link", enabled);
   gtk_widget_action_set_enabled (GTK_WIDGET (self), "term.copy-link", enabled);
+
+  /* A mouse selects in the terminal itself */
+  gtk_widget_action_set_enabled (GTK_WIDGET (self),
+                                 "term.select-text",
+                                 context && self->is_touch);
 }
 
 
@@ -786,6 +819,11 @@ pressed (GtkGestureClick *gesture,
 {
   GdkModifierType state;
   guint button;
+
+  /* Only a touch has a sequence */
+  self->is_touch = gtk_gesture_single_get_current_sequence (GTK_GESTURE_SINGLE (gesture)) != NULL;
+  self->press_x = x;
+  self->press_y = y;
 
   if (n_presses > 1) {
     gtk_gesture_set_state (GTK_GESTURE (gesture), GTK_EVENT_SEQUENCE_DENIED);
@@ -953,6 +991,10 @@ kgx_terminal_class_init (KgxTerminalClass *klass)
                                    NULL,
                                    (GtkWidgetActionActivateFunc) select_all_activated);
   gtk_widget_class_install_action (widget_class,
+                                   "term.select-text",
+                                   NULL,
+                                   (GtkWidgetActionActivateFunc) select_text_activated);
+  gtk_widget_class_install_action (widget_class,
                                    "term.show-in-files",
                                    NULL,
                                    (GtkWidgetActionActivateFunc) show_in_files_activated);
@@ -967,6 +1009,7 @@ kgx_terminal_init (KgxTerminal *self)
   gtk_widget_action_set_enabled (GTK_WIDGET (self), "term.open-link", FALSE);
   gtk_widget_action_set_enabled (GTK_WIDGET (self), "term.copy-link", FALSE);
   gtk_widget_action_set_enabled (GTK_WIDGET (self), "term.copy", FALSE);
+  gtk_widget_action_set_enabled (GTK_WIDGET (self), "term.select-text", FALSE);
   gtk_widget_action_set_enabled (GTK_WIDGET (self), "term.show-in-files", FALSE);
 
   vte_terminal_set_mouse_autohide (VTE_TERMINAL (self), TRUE);
@@ -1057,4 +1100,64 @@ kgx_terminal_accept_paste (KgxTerminal *self,
   } else {
     vte_terminal_paste_text (VTE_TERMINAL (self), text);
   }
+}
+
+
+/**
+ * kgx_terminal_dup_text_at:
+ * @self: the #KgxTerminal
+ * @x: x in the terminal
+ * @y: y in the terminal
+ * @offset: (out): where in the text @x and @y are, in characters
+ *
+ * Get the text of the terminal, with up to %KGX_TERMINAL_TEXT_ROWS rows of
+ * scrollback above the place asked for, and all that is below it
+ *
+ * Returns: (transfer full): the text
+ */
+char *
+kgx_terminal_dup_text_at (KgxTerminal *self,
+                          double       x,
+                          double       y,
+                          int         *offset)
+{
+  VteTerminal *term = VTE_TERMINAL (self);
+  GtkAdjustment *adjustment = gtk_scrollable_get_vadjustment (GTK_SCROLLABLE (self));
+  g_autofree char *before = NULL;
+  char *text;
+  long char_width = MAX (vte_terminal_get_char_width (term), 1);
+  long char_height = MAX (vte_terminal_get_char_height (term), 1);
+  long first_row, last_row, row, column;
+
+  g_return_val_if_fail (KGX_IS_TERMINAL (self), NULL);
+  g_return_val_if_fail (offset != NULL, NULL);
+
+  /* scroll-unit-is-pixels is set */
+  first_row = gtk_adjustment_get_lower (adjustment) / char_height;
+  last_row = gtk_adjustment_get_upper (adjustment) / char_height;
+
+  row = CLAMP ((gtk_adjustment_get_value (adjustment) + y) / char_height,
+               first_row,
+               last_row);
+  column = CLAMP (x / char_width, 0, vte_terminal_get_column_count (term));
+  first_row = MAX (first_row, row - KGX_TERMINAL_TEXT_ROWS);
+
+  text = vte_terminal_get_text_range_format (term, VTE_FORMAT_TEXT,
+                                             first_row, 0,
+                                             last_row, 0,
+                                             NULL);
+  before = vte_terminal_get_text_range_format (term, VTE_FORMAT_TEXT,
+                                               first_row, 0,
+                                               row, column,
+                                               NULL);
+
+  if (!text) {
+    text = g_strdup ("");
+  }
+  g_strchomp (text);
+
+  *offset = MIN (before ? g_utf8_strlen (before, -1) : 0,
+                 g_utf8_strlen (text, -1));
+
+  return text;
 }

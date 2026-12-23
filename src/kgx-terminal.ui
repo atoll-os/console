@@ -26,6 +26,11 @@
         <attribute name="hidden-when">action-disabled</attribute>
       </item>
       <item>
+        <attribute name="label" translatable="yes">Select _Text…</attribute>
+        <attribute name="action">term.select-text</attribute>
+        <attribute name="hidden-when">action-disabled</attribute>
+      </item>
+      <item>
         <attribute name="label" translatable="yes">_Select All</attribute>
         <attribute name="action">term.select-all</attribute>
         <attribute name="hidden-when">action-disabled</attribute>

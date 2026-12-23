@@ -44,5 +44,9 @@ G_DECLARE_FINAL_TYPE (KgxTerminal, kgx_terminal, KGX, TERMINAL, VteTerminal)
 
 void kgx_terminal_accept_paste (KgxTerminal *self,
                                 const char  *text);
+char *kgx_terminal_dup_text_at (KgxTerminal *self,
+                                double       x,
+                                double       y,
+                                int         *offset);
 
 G_END_DECLS
