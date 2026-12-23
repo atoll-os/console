@@ -96,6 +96,12 @@ kgx-tab .top-bar {
   min-height: 44px;
 }
 
+/* No room for the shortcuts next to large text, and seldom a keyboard */
+.terminal-window.handheld popover.menu modelbutton accelerator {
+  font-size: 0;
+  margin: 0;
+}
+
 /* Taken from nautilus */
 .floating-bar {
   padding: 3px 8px;
