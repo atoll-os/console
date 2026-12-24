@@ -169,6 +169,10 @@ pango_dep = dependency('pango', version: '>= 1.51.2')
 gtop_dep = dependency('libgtop-2.0')
 pcre_dep = dependency('libpcre2-8', version: '>= 10.32')
 schemas_dep = dependency('gsettings-desktop-schemas')
+priel_dep = dependency('priel-0', version: '>= 0.0.8', required: get_option('priel'))
+if priel_dep.found()
+  conf.set('HAVE_PRIEL', 1)
+endif
 
 subdir('data')
 subdir('src')
