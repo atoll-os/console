@@ -102,6 +102,13 @@ kgx-tab .top-bar {
   margin: 0;
 }
 
+.terminal-window.handheld .zoom-controls button {
+  min-width: 44px;
+  min-height: 44px;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
 .select-actions {
   padding: 6px 12px;
 }

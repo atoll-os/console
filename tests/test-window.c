@@ -19,6 +19,9 @@
 #include "kgx-config.h"
 
 #include <adwaita.h>
+#ifdef HAVE_PRIEL
+#include <priel.h>
+#endif
 
 #include "kgx-application.h"
 #include "kgx-ignore-deprecations.h"
@@ -240,6 +243,99 @@ test_window_handheld (void)
 
   gtk_window_destroy (GTK_WINDOW (window));
 }
+
+
+#ifdef HAVE_PRIEL
+static gboolean
+has_action (GMenuModel *model, const char *name)
+{
+  for (int i = 0; i < g_menu_model_get_n_items (model); i++) {
+    g_autoptr (GMenuModel) section =
+      g_menu_model_get_item_link (model, i, G_MENU_LINK_SECTION);
+    g_autofree char *action = NULL;
+
+    g_menu_model_get_item_attribute (model, i, G_MENU_ATTRIBUTE_ACTION, "s", &action);
+    if (g_strcmp0 (action, name) == 0 || (section && has_action (section, name))) {
+      return TRUE;
+    }
+  }
+
+  return FALSE;
+}
+
+
+static GtkWidget *
+find_label (GtkWidget *widget, const char *text)
+{
+  if (GTK_IS_LABEL (widget) && g_strcmp0 (gtk_label_get_text (GTK_LABEL (widget)), text) == 0) {
+    return widget;
+  }
+
+  for (GtkWidget *child = gtk_widget_get_first_child (widget);
+       child;
+       child = gtk_widget_get_next_sibling (child)) {
+    GtkWidget *found = find_label (child, text);
+
+    if (found) {
+      return found;
+    }
+  }
+
+  return NULL;
+}
+
+
+static void
+test_window_menu_sheet (void)
+{
+  g_autoptr (KgxApplication) app = g_object_new (KGX_TYPE_APPLICATION, NULL);
+  g_autoptr (KgxWindow) window =
+    g_object_ref (g_object_new (KGX_TYPE_WINDOW, NULL));
+  GtkWidget *button, *zoom, *popover, *label;
+  AdwDialog *sheet;
+
+  button = GTK_WIDGET (gtk_widget_get_template_child (GTK_WIDGET (window), KGX_TYPE_WINDOW, "menu_button"));
+  zoom = GTK_WIDGET (gtk_widget_get_template_child (GTK_WIDGET (window), KGX_TYPE_WINDOW, "zoom_controls"));
+  popover = GTK_WIDGET (gtk_menu_button_get_popover (GTK_MENU_BUTTON (button)));
+
+  gtk_window_set_default_size (GTK_WINDOW (window), 360, 600);
+  gtk_window_present (GTK_WINDOW (window));
+  kgx_test_flush_widget (GTK_WIDGET (window));
+  g_object_set (window, "floating", FALSE, NULL);
+  kgx_test_flush_widget (GTK_WIDGET (window));
+
+  /* A phone: a sheet, with the widgets of the menu */
+  gtk_menu_button_popup (GTK_MENU_BUTTON (button));
+  kgx_test_flush_widget (GTK_WIDGET (window));
+  sheet = adw_application_window_get_visible_dialog (ADW_APPLICATION_WINDOW (window));
+  g_assert_true (PRIEL_IS_MENU_SHEET (sheet));
+  g_assert_true (has_action (priel_menu_sheet_get_menu_model (PRIEL_MENU_SHEET (sheet)), "win.about"));
+  g_assert_false (has_action (priel_menu_sheet_get_menu_model (PRIEL_MENU_SHEET (sheet)), "app.shortcuts"));
+  g_assert_true (gtk_widget_is_ancestor (zoom, GTK_WIDGET (sheet)));
+
+  /* Its entries find the actions of the window's class */
+  label = find_label (GTK_WIDGET (sheet), "About Console");
+  g_assert_nonnull (label);
+  g_assert_true (gtk_widget_is_sensitive (label));
+
+  /* They go back, and a wide window has its popover */
+  adw_dialog_force_close (sheet);
+  kgx_test_flush_widget (GTK_WIDGET (window));
+  g_assert_true (gtk_widget_is_ancestor (zoom, popover));
+  g_assert_false (gtk_menu_button_get_active (GTK_MENU_BUTTON (button)));
+
+  g_object_set (window, "width-request", 460, NULL);
+  kgx_test_flush_widget (GTK_WIDGET (window));
+  /* No frame with it: GDK for X11 warns about the timings of the two surfaces */
+  gtk_menu_button_popup (GTK_MENU_BUTTON (button));
+  g_assert_null (adw_application_window_get_visible_dialog (ADW_APPLICATION_WINDOW (window)));
+  g_assert_true (GTK_WIDGET (gtk_menu_button_get_popover (GTK_MENU_BUTTON (button))) == popover);
+  g_assert_true (gtk_widget_get_visible (popover));
+  gtk_menu_button_popdown (GTK_MENU_BUTTON (button));
+
+  gtk_window_destroy (GTK_WINDOW (window));
+}
+#endif
 
 
 static void
@@ -652,6 +748,9 @@ main (int argc, char *argv[])
   g_test_add_func ("/kgx/window/search-mode", test_window_search_mode);
   g_test_add_func ("/kgx/window/floating", test_window_floating);
   g_test_add_func ("/kgx/window/handheld", test_window_handheld);
+  #ifdef HAVE_PRIEL
+  g_test_add_func ("/kgx/window/menu-sheet", test_window_menu_sheet);
+  #endif
   g_test_add_func ("/kgx/window/translucent/direct", test_window_translucent_direct);
   g_test_add_func ("/kgx/window/translucent/derived", test_window_translucent_derived);
   g_test_add_func ("/kgx/window/realize-unrealize", test_window_realize_unrealize);

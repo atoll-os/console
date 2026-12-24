@@ -11,9 +11,10 @@ there is done by hand, not by an agent.
 | style: Leave shortcuts out of a phone's menus | Atoll | carried |
 | terminal: Select text by touch | Atoll | carried |
 | po: Update German translation | Atoll | carried |
+| window: Main menu as a sheet on a phone | Atoll, with [Priel](https://github.com/atoll-os/priel) | carried |
 | docs: List Atoll's patches | Atoll | stays here |
 
-`meson test` covers them: `settings` (pinch), `window` (when the bar moves), `select-dialog` and `terminal` (the text to
+`meson test` covers them: `settings` (pinch), `window` (when the bar moves, the menu sheet), `select-dialog` and `terminal` (the text to
 select from, the word under the finger).
 
 ## Needs a patched VTE
@@ -26,4 +27,6 @@ pinch above. Atoll's archive carries VTE with a fix (`patches/vte2.91` in
 
 - **A row with Esc, Tab, Ctrl and arrows.** The on-screen keyboard of GNOME Shell shows it in every terminal, so it is
   fixed there ([atoll-os/gnome-shell-mobile](https://github.com/atoll-os/gnome-shell-mobile)).
-- **[Priel](https://github.com/atoll-os/priel).** None of its widgets fits a terminal, so there is no build option for it.
+- **A row or a page of [Priel](https://github.com/atoll-os/priel).** Only its menu sheet fits a terminal. The feature
+  `priel` of meson is `auto`: without the library the menu stays a popover. A package passes `-Dpriel=enabled`, so that a
+  missing library stops the build.

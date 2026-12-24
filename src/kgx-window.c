@@ -22,6 +22,10 @@
 
 #include <adwaita.h>
 
+#ifdef HAVE_PRIEL
+#include <priel.h>
+#endif
+
 #include "kgx-about.h"
 #include "kgx-application.h"
 #include "kgx-close-dialog.h"
@@ -54,6 +58,9 @@ struct _KgxWindowPrivate {
 
   /* Template widgets */
   GtkWidget            *theme_switcher;
+  GtkWidget            *zoom_controls;
+  GtkWidget            *menu_button;
+  GtkWidget            *primary_menu_popover;
   GtkWidget            *tab_bar;
   GtkWidget            *tab_overview;
   GtkWidget            *pages;
@@ -84,6 +91,13 @@ kgx_window_dispose (GObject *object)
   KgxWindowPrivate *priv = kgx_window_get_instance_private (self);
 
   g_clear_object (&priv->settings);
+
+  #ifdef HAVE_PRIEL
+  if (priv->menu_button) {
+    gtk_menu_button_set_create_popup_func (GTK_MENU_BUTTON (priv->menu_button), NULL, NULL, NULL);
+  }
+  g_clear_object (&priv->primary_menu_popover);
+  #endif
 
   G_OBJECT_CLASS (kgx_window_parent_class)->dispose (object);
 }
@@ -609,6 +623,9 @@ kgx_window_class_init (KgxWindowClass *klass)
                                                KGX_APPLICATION_PATH "kgx-window.ui");
 
   gtk_widget_class_bind_template_child_private (widget_class, KgxWindow, theme_switcher);
+  gtk_widget_class_bind_template_child_private (widget_class, KgxWindow, zoom_controls);
+  gtk_widget_class_bind_template_child_private (widget_class, KgxWindow, menu_button);
+  gtk_widget_class_bind_template_child_private (widget_class, KgxWindow, primary_menu_popover);
   gtk_widget_class_bind_template_child_private (widget_class, KgxWindow, tab_bar);
   gtk_widget_class_bind_template_child_private (widget_class, KgxWindow, tab_overview);
   gtk_widget_class_bind_template_child_private (widget_class, KgxWindow, pages);
@@ -699,6 +716,133 @@ state_to_floating (GBinding     *binding,
 }
 
 
+#ifdef HAVE_PRIEL
+/* There is seldom a keyboard with a phone */
+static GMenuModel *
+copy_menu_without_shortcuts (GMenuModel *model)
+{
+  GMenu *copy = g_menu_new ();
+
+  for (int i = 0; i < g_menu_model_get_n_items (model); i++) {
+    g_autoptr (GMenuModel) section =
+      g_menu_model_get_item_link (model, i, G_MENU_LINK_SECTION);
+    g_autoptr (GMenuItem) item = g_menu_item_new_from_model (model, i);
+    g_autofree char *action = NULL;
+
+    g_menu_model_get_item_attribute (model, i, G_MENU_ATTRIBUTE_ACTION, "s", &action);
+    if (g_strcmp0 (action, "app.shortcuts") == 0) {
+      continue;
+    }
+
+    if (section) {
+      g_autoptr (GMenuModel) section_copy = copy_menu_without_shortcuts (section);
+
+      g_menu_item_set_section (item, section_copy);
+    }
+    g_menu_append_item (copy, item);
+  }
+
+  return G_MENU_MODEL (copy);
+}
+
+
+/* What the menu has of the window's actions, by the names in the class. "Show All Tabs" is not for
+ * a phone, it has a button */
+static const char *sheet_actions[] = {
+  "new-window",
+  "fullscreen",
+  "show-preferences-window",
+  "about",
+};
+
+
+static void
+sheet_action_activated (GSimpleAction *action,
+                        GVariant      *parameter,
+                        KgxWindow     *self)
+{
+  g_autofree char *name =
+    g_strconcat ("win.", g_action_get_name (G_ACTION (action)), NULL);
+
+  gtk_widget_activate_action (GTK_WIDGET (self), name, NULL);
+}
+
+
+/* The sheet looks for action groups, and does not see the actions of a widget's class */
+static GSimpleActionGroup *
+create_sheet_actions (KgxWindow *self)
+{
+  GSimpleActionGroup *group = g_simple_action_group_new ();
+
+  for (size_t i = 0; i < G_N_ELEMENTS (sheet_actions); i++) {
+    g_autoptr (GSimpleAction) action = g_simple_action_new (sheet_actions[i], NULL);
+
+    g_signal_connect_object (action, "activate",
+                             G_CALLBACK (sheet_action_activated), self,
+                             G_CONNECT_DEFAULT);
+    g_action_map_add_action (G_ACTION_MAP (group), G_ACTION (action));
+  }
+
+  if (gtk_window_is_fullscreen (GTK_WINDOW (self))) {
+    g_action_map_remove_action (G_ACTION_MAP (group), "fullscreen");
+  }
+
+  return group;
+}
+
+
+static void
+menu_sheet_closed (PrielMenuSheet *sheet,
+                   KgxWindow      *self)
+{
+  KgxWindowPrivate *priv = kgx_window_get_instance_private (self);
+  GtkPopoverMenu *popover = GTK_POPOVER_MENU (priv->primary_menu_popover);
+
+  priel_menu_sheet_set_custom_child (sheet, "theme-switcher", NULL);
+  priel_menu_sheet_set_custom_child (sheet, "zoom-controls", NULL);
+  gtk_popover_menu_add_child (popover, priv->theme_switcher, "theme-switcher");
+  gtk_popover_menu_add_child (popover, priv->zoom_controls, "zoom-controls");
+
+  gtk_menu_button_popdown (GTK_MENU_BUTTON (priv->menu_button));
+}
+
+
+/* GTK calls this before each opening. Without a popover the button leaves it to us */
+static void
+create_main_menu (GtkMenuButton *button,
+                  gpointer       user_data)
+{
+  KgxWindow *self = KGX_WINDOW (user_data);
+  KgxWindowPrivate *priv = kgx_window_get_instance_private (self);
+  GtkPopoverMenu *popover = GTK_POPOVER_MENU (priv->primary_menu_popover);
+  g_autoptr (GMenuModel) model = NULL;
+  g_autoptr (GSimpleActionGroup) actions = NULL;
+  AdwDialog *sheet;
+
+  if (!priv->handheld) {
+    if (!gtk_menu_button_get_popover (button)) {
+      gtk_menu_button_set_popover (button, priv->primary_menu_popover);
+    }
+    return;
+  }
+
+  gtk_menu_button_set_popover (button, NULL);
+  gtk_popover_menu_remove_child (popover, priv->theme_switcher);
+  gtk_popover_menu_remove_child (popover, priv->zoom_controls);
+
+  model = copy_menu_without_shortcuts (gtk_popover_menu_get_menu_model (popover));
+  sheet = priel_menu_sheet_new (model);
+  adw_dialog_set_title (sheet, _("Main Menu"));
+  actions = create_sheet_actions (self);
+  priel_menu_sheet_add_action_group (PRIEL_MENU_SHEET (sheet), "win", G_ACTION_GROUP (actions));
+  priel_menu_sheet_set_custom_child (PRIEL_MENU_SHEET (sheet), "theme-switcher", priv->theme_switcher);
+  priel_menu_sheet_set_custom_child (PRIEL_MENU_SHEET (sheet), "zoom-controls", priv->zoom_controls);
+  g_signal_connect_object (sheet, "closed", G_CALLBACK (menu_sheet_closed), self, G_CONNECT_DEFAULT);
+  adw_dialog_present (sheet, GTK_WIDGET (self));
+}
+#endif
+
+
 static void
 kgx_window_init (KgxWindow *self)
 {
@@ -716,6 +860,13 @@ kgx_window_init (KgxWindow *self)
                              self, "floating",
                              G_BINDING_SYNC_CREATE,
                              state_to_floating, NULL, NULL, NULL);
+
+  #ifdef HAVE_PRIEL
+  /* The button lets go of it on a phone */
+  g_object_ref (priv->primary_menu_popover);
+  gtk_menu_button_set_create_popup_func (GTK_MENU_BUTTON (priv->menu_button),
+                                         create_main_menu, self, NULL);
+  #endif
 
   #ifdef IS_DEVEL
   gtk_widget_add_css_class (GTK_WIDGET (self), "devel");

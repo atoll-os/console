@@ -6,3 +6,5 @@ option(
 )
 
 option('tests', type: 'boolean', value: true, description: 'Enable tests')
+
+option('priel', type: 'feature', value: 'auto', description: 'Show the main menu of a phone in a sheet of Priel')

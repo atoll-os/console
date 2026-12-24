@@ -87,6 +87,7 @@ kgx_deps = [
   adw_dep,
   vte_dep,
   pcre_dep,
+  priel_dep,
   schemas_dep,
   kgx_pids_dep,
   kgx_config_dep,
