@@ -62,7 +62,7 @@ kgx_test_tab_init (KgxTestTab *self)
 static void
 test_window_new_destroy (void)
 {
-  KgxWindow *window = g_object_new (KGX_TYPE_WINDOW, NULL);
+  KgxWindow *window = g_object_ref (g_object_new (KGX_TYPE_WINDOW, NULL));
 
   gtk_window_present (GTK_WINDOW (window));
   kgx_test_flush_widget (GTK_WIDGET (window));
@@ -75,6 +75,11 @@ test_window_new_destroy (void)
                   G_OBJECT_TYPE_NAME (gtk_native_get_renderer (GTK_NATIVE (window))));
 
   kgx_test_save_screenshot (GTK_WIDGET (window), "window.png");
+
+  /* GTK's list of windows owns the first reference and only lets go here.
+   * Without it the freed window stays in the list, for a later test's popover */
+  gtk_window_destroy (GTK_WINDOW (window));
+  g_assert_cmpuint (g_list_model_get_n_items (gtk_window_get_toplevels ()), ==, 0);
 
   g_assert_finalize_object (window);
 }

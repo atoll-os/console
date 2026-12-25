@@ -12,6 +12,7 @@ there is done by hand, not by an agent.
 | terminal: Select text by touch | Atoll | carried |
 | po: Update German translation | Atoll | carried |
 | window: Main menu as a sheet on a phone | Atoll, with [Priel](https://github.com/atoll-os/priel) | carried |
+| tests: Destroy the window before its last ref | Atoll | carried |
 | docs: List Atoll's patches | Atoll | stays here |
 
 `meson test` covers them: `settings` (pinch), `window` (when the bar moves, the menu sheet), `select-dialog` and `terminal` (the text to
