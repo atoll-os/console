@@ -43,6 +43,14 @@
 #include "kgx-window.h"
 
 
+/* libadwaita 1.10 looks for the name of the close button of a dialog in the
+ * translations of the app */
+G_GNUC_UNUSED static const char *const close_button_strings[] = {
+  N_("Close"),
+  N_("Close the window"),
+};
+
+
 typedef struct _KgxWindowPrivate KgxWindowPrivate;
 struct _KgxWindowPrivate {
   KgxSettings          *settings;

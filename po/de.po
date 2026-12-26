@@ -524,7 +524,7 @@ msgstr "Text auswählen"
 
 #: src/kgx-select-dialog.ui:52
 msgid "Select _All"
-msgstr "_Alles auswählen"
+msgstr "_Alles"
 
 #: src/kgx-terminal.ui:36 src/kgx-window.ui:285
 msgid "Leave _Fullscreen"
@@ -573,9 +573,18 @@ msgstr "_Vollbild"
 msgid "_Preferences"
 msgstr "_Einstellungen"
 
+#. libadwaita 1.10 looks for the name of the close button of a dialog in the translations of the app
+#: src/kgx-window.c
+msgid "Close"
+msgstr "Schließen"
+
+#: src/kgx-window.c
+msgid "Close the window"
+msgstr "Fenster schließen"
+
 #: src/kgx-window.ui:39
 msgid "_Keyboard Shortcuts"
-msgstr "_Tastaturkürzel"
+msgstr "_Tastenkürzel"
 
 #: src/kgx-window.ui:43
 msgid "_About Console"
