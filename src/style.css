@@ -74,22 +74,18 @@ kgx-tab .top-bar {
   padding-right: 6px;
 }
 
-/* A phone: 48 px for a finger */
-.terminal-window.handheld fullscreenbox headerbar {
-  min-height: 48px;
+/* Priel's .priel-touch gives the buttons of a header bar 44 px for a finger, but
+ * does not know the button with the number of tabs. These are its values */
+.priel-touch headerbar tabbutton > button {
+  margin: -5px -3px;
+  border: 5px solid transparent;
+  border-radius: 14px;
+  background-clip: padding-box;
+  outline-offset: -1px;
 }
 
-.terminal-window.handheld fullscreenbox headerbar > windowhandle > box {
-  padding-top: 0;
-  padding-bottom: 0;
-}
-
-.terminal-window.handheld fullscreenbox headerbar box > button:not(.titlebutton),
-.terminal-window.handheld fullscreenbox headerbar box > menubutton > button,
-.terminal-window.handheld fullscreenbox headerbar tabbutton > button {
-  min-width: 48px;
-  min-height: 48px;
-  padding: 0;
+.priel-touch headerbar tabbutton > button:focus:focus-visible {
+  outline-offset: -7px;
 }
 
 .terminal-window.handheld popover.menu modelbutton {

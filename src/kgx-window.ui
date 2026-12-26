@@ -308,8 +308,16 @@
         <signal name="unapply" handler="breakpoint_unapplied" swapped="yes" />
       </object>
     </child>
+    <child>
+      <object class="AdwBreakpoint">
+        <condition>min-width: 400.1px</condition>
+        <signal name="apply" handler="wide_applied" swapped="yes" />
+        <signal name="unapply" handler="wide_unapplied" swapped="yes" />
+      </object>
+    </child>
     <style>
       <class name="terminal-window" />
+      <class name="priel-touch" />
     </style>
   </template>
   <object class="GBindingGroup" id="settings_binds">

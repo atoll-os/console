@@ -30,6 +30,7 @@
 #include "kgx-test-gtk-utils.h"
 #include "kgx-test-utils.h"
 
+#include "kgx-select-dialog.h"
 #include "kgx-window.h"
 
 
@@ -406,6 +407,146 @@ test_window_menu_sheet_low (void)
   g_assert_nonnull (gtk_menu_button_get_popover (GTK_MENU_BUTTON (button)));
   gtk_menu_button_popdown (GTK_MENU_BUTTON (button));
 
+  gtk_window_destroy (GTK_WINDOW (window));
+}
+#endif
+
+
+#ifdef HAVE_PRIEL
+/* The buttons of the header bars in WIDGET, with their border: what a finger hits */
+static void
+collect_buttons (GtkWidget *widget, GPtrArray *buttons)
+{
+  if (!gtk_widget_get_mapped (widget)) {
+    return;
+  }
+
+  if (GTK_IS_BUTTON (widget)) {
+    if (gtk_widget_get_ancestor (widget, ADW_TYPE_HEADER_BAR)) {
+      g_ptr_array_add (buttons, widget);
+    }
+    return;
+  }
+
+  for (GtkWidget *child = gtk_widget_get_first_child (widget);
+       child;
+       child = gtk_widget_get_next_sibling (child)) {
+    collect_buttons (child, buttons);
+  }
+}
+
+
+static void
+assert_header_buttons (GtkWidget *widget, guint n_buttons, gboolean touch)
+{
+  g_autoptr (GPtrArray) buttons = g_ptr_array_new ();
+
+  /* A dialog has its buttons a few frames after it is presented */
+  collect_buttons (widget, buttons);
+  for (int i = 0; i < 100 && buttons->len < n_buttons; i++) {
+    kgx_test_flush_widget (widget);
+    g_ptr_array_set_size (buttons, 0);
+    collect_buttons (widget, buttons);
+  }
+  for (guint i = 0; i < buttons->len; i++) {
+    GtkWidget *button = g_ptr_array_index (buttons, i);
+    graphene_rect_t bounds;
+
+    g_assert_true (gtk_widget_compute_bounds (button, button, &bounds));
+    g_test_message ("%s in %s: %gx%g",
+                    gtk_widget_get_tooltip_text (button) ?: "-",
+                    G_OBJECT_TYPE_NAME (gtk_widget_get_parent (button)),
+                    bounds.size.width, bounds.size.height);
+    if (touch) {
+      g_assert_cmpfloat (bounds.size.width, >=, 44);
+      g_assert_cmpfloat (bounds.size.height, ==, 44);
+    } else {
+      g_assert_cmpfloat (bounds.size.height, ==, 34);
+    }
+  }
+
+  g_assert_cmpuint (buttons->len, ==, n_buttons);
+}
+
+
+static int
+header_bar_height (GtkWidget *window)
+{
+  return gtk_widget_get_height (find_header_bar (window));
+}
+
+
+/* X11 may give a few pixels more or less */
+static void
+resize (GtkWidget *window, int width)
+{
+  gtk_window_set_default_size (GTK_WINDOW (window), width, 600);
+  for (int i = 0; i < 200 && ABS (gtk_widget_get_width (window) - width) > 20; i++) {
+    g_usleep (10000);
+    kgx_test_flush_widget (window);
+  }
+  g_assert_cmpint (ABS (gtk_widget_get_width (window) - width), <=, 20);
+  kgx_test_flush_widget (window);
+}
+
+
+/* A phone upright, on its side and upright again */
+static void
+test_window_touch (void)
+{
+  g_autoptr (KgxApplication) app = g_object_new (KGX_TYPE_APPLICATION, NULL);
+  g_autoptr (KgxWindow) window =
+    g_object_ref (g_object_new (KGX_TYPE_WINDOW, NULL));
+  g_autoptr (GtkCssProvider) style = gtk_css_provider_new ();
+  GtkWidget *widget = GTK_WIDGET (window);
+  AdwDialog *dialog;
+  int height;
+
+  /* The application loads it when it starts */
+  gtk_css_provider_load_from_resource (style, KGX_APPLICATION_PATH "style.css");
+  gtk_style_context_add_provider_for_display (gtk_widget_get_display (widget),
+                                              GTK_STYLE_PROVIDER (style),
+                                              GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+
+  g_object_set (gtk_widget_get_settings (widget),
+                "gtk-decoration-layout", ":close",
+                NULL);
+
+  gtk_window_set_default_size (GTK_WINDOW (window), 360, 600);
+  gtk_window_present (GTK_WINDOW (window));
+  kgx_test_flush_widget (widget);
+  g_object_set (window, "floating", FALSE, NULL);
+  kgx_test_flush_widget (widget);
+
+  /* Find, tabs, menu, close */
+  assert_header_buttons (widget, 4, TRUE);
+  /* As high as with the buttons of a desktop */
+  height = header_bar_height (widget);
+  g_assert_cmpint (height, >=, 46);
+  g_assert_cmpint (height, <=, 47);
+
+  /* New tab instead of the tabs */
+  resize (widget, 780);
+  assert_header_buttons (widget, 4, FALSE);
+
+  resize (widget, 360);
+  assert_header_buttons (widget, 4, TRUE);
+  g_assert_cmpint (header_bar_height (widget), ==, height);
+
+  /* A dialog follows the window, also one that is open */
+  dialog = kgx_select_dialog_new ("text", 0, NULL, 1.0);
+  adw_dialog_present (dialog, widget);
+  assert_header_buttons (GTK_WIDGET (dialog), 1, TRUE);
+  resize (widget, 780);
+  assert_header_buttons (GTK_WIDGET (dialog), 1, FALSE);
+  resize (widget, 360);
+  assert_header_buttons (GTK_WIDGET (dialog), 1, TRUE);
+  adw_dialog_force_close (dialog);
+
+  gtk_settings_reset_property (gtk_widget_get_settings (widget),
+                               "gtk-decoration-layout");
+  gtk_style_context_remove_provider_for_display (gtk_widget_get_display (widget),
+                                                 GTK_STYLE_PROVIDER (style));
   gtk_window_destroy (GTK_WINDOW (window));
 }
 #endif
@@ -825,6 +966,7 @@ main (int argc, char *argv[])
   #ifdef HAVE_PRIEL
   g_test_add_func ("/kgx/window/menu-sheet", test_window_menu_sheet);
   g_test_add_func ("/kgx/window/menu-sheet-low", test_window_menu_sheet_low);
+  g_test_add_func ("/kgx/window/touch", test_window_touch);
   #endif
   g_test_add_func ("/kgx/window/translucent/direct", test_window_translucent_direct);
   g_test_add_func ("/kgx/window/translucent/derived", test_window_translucent_derived);

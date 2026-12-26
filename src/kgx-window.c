@@ -469,6 +469,24 @@ breakpoint_unapplied (KgxWindow *self)
 }
 
 
+/* The buttons of the header bars are for a finger in a narrow window, also
+ * those of the tab overview and of the dialogs, which are in the window too.
+ * The window has the class from the start and loses it when wide: the other way
+ * round it would come after GTK measured the bars, about which GTK complains */
+static void
+wide_applied (KgxWindow *self)
+{
+  gtk_widget_remove_css_class (GTK_WIDGET (self), KGX_WINDOW_STYLE_TOUCH);
+}
+
+
+static void
+wide_unapplied (KgxWindow *self)
+{
+  gtk_widget_add_css_class (GTK_WIDGET (self), KGX_WINDOW_STYLE_TOUCH);
+}
+
+
 static void
 close_tab_activated (GtkWidget  *widget,
                      const char *action_name,
@@ -652,6 +670,8 @@ kgx_window_class_init (KgxWindowClass *klass)
   gtk_widget_class_bind_template_callback (widget_class, update_handheld);
   gtk_widget_class_bind_template_callback (widget_class, breakpoint_applied);
   gtk_widget_class_bind_template_callback (widget_class, breakpoint_unapplied);
+  gtk_widget_class_bind_template_callback (widget_class, wide_applied);
+  gtk_widget_class_bind_template_callback (widget_class, wide_unapplied);
 
   gtk_widget_class_bind_template_callback (widget_class, kgx_gtk_settings_for_display);
   gtk_widget_class_bind_template_callback (widget_class, kgx_text_or_fallback);
@@ -874,6 +894,11 @@ kgx_window_init (KgxWindow *self)
   KgxWindowPrivate *priv = kgx_window_get_instance_private (self);
   GType drop_types[] = { GDK_TYPE_FILE_LIST, G_TYPE_STRING };
   g_autoptr (GtkWindowGroup) group = NULL;
+
+  #ifdef HAVE_PRIEL
+  /* The style of KGX_WINDOW_STYLE_TOUCH */
+  priel_init ();
+  #endif
 
   gtk_widget_init_template (GTK_WIDGET (self));
 
