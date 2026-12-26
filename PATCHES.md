@@ -13,10 +13,14 @@ there is done by hand, not by an agent.
 | po: Update German translation | Atoll | carried |
 | window: Main menu as a sheet on a phone | Atoll, with [Priel](https://github.com/atoll-os/priel) | carried |
 | tests: Destroy the window before its last ref | Atoll | carried |
+| po: German words as in Atoll's other apps | Atoll | carried; "Close" goes once libadwaita asks its own translations |
+| window: Fit above the keyboard of a phone sideways | Atoll | carried |
+| window: Header bar buttons with Priel's touch style | Atoll, with Priel 0.0.9 | carried; the rule for `tabbutton` goes once Priel has it |
 | docs: List Atoll's patches | Atoll | stays here |
 
-`meson test` covers them: `settings` (pinch), `window` (when the bar moves, the menu sheet), `select-dialog` and `terminal` (the text to
-select from, the word under the finger).
+`meson test` covers them: `settings` (pinch), `window` (when the bar moves, the menu sheet, the height
+above a keyboard, the buttons for a finger), `select-dialog` and `terminal` (the text to select from, the word under the
+finger), `words` (German: the close button, the labels at 150 %).
 
 ## Needs a patched VTE
 
@@ -28,6 +32,6 @@ pinch above. Atoll's archive carries VTE with a fix (`patches/vte2.91` in
 
 - **A row with Esc, Tab, Ctrl and arrows.** The on-screen keyboard of GNOME Shell shows it in every terminal, so it is
   fixed there ([atoll-os/gnome-shell-mobile](https://github.com/atoll-os/gnome-shell-mobile)).
-- **A row or a page of [Priel](https://github.com/atoll-os/priel).** Only its menu sheet fits a terminal. The feature
+- **A row or a page of [Priel](https://github.com/atoll-os/priel).** Only its menu sheet and its style for a finger fit a terminal. The feature
   `priel` of meson is `auto`: without the library the menu stays a popover. A package passes `-Dpriel=enabled`, so that a
   missing library stops the build.

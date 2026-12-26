@@ -63,7 +63,7 @@
     <signal name="notify::fullscreened" handler="fullscreened_changed" swapped="yes" />
     <signal name="notify::floating" handler="update_handheld" swapped="yes" />
     <property name="width-request">360</property>
-    <property name="height-request">294</property>
+    <property name="height-request">130</property>
     <property name="content">
       <object class="AdwTabOverview" id="tab_overview">
         <property name="enable-new-tab">True</property>
@@ -86,6 +86,7 @@
               bind-flags="invert-boolean" />
             <property name="content">
               <object class="GtkStack">
+                <property name="vhomogeneous">False</property>
                 <binding name="visible-child-name">
                   <closure type="gchararray" function="content_or_empty">
                     <lookup name="n-pages">
@@ -307,8 +308,16 @@
         <signal name="unapply" handler="breakpoint_unapplied" swapped="yes" />
       </object>
     </child>
+    <child>
+      <object class="AdwBreakpoint">
+        <condition>min-width: 400.1px</condition>
+        <signal name="apply" handler="wide_applied" swapped="yes" />
+        <signal name="unapply" handler="wide_unapplied" swapped="yes" />
+      </object>
+    </child>
     <style>
       <class name="terminal-window" />
+      <class name="priel-touch" />
     </style>
   </template>
   <object class="GBindingGroup" id="settings_binds">

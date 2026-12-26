@@ -25,6 +25,7 @@ tests = [
   'train',
   'utils',
   'window',
+  'words',
 ]
 
 test_sources = files(
@@ -67,6 +68,7 @@ test_env = {
   # conflicts with those now built into gtk
   'GTK_EXE_PREFIX': '',
   'KGX_DUMMY_PROCESS': dummy_process.full_path(),
+  'KGX_TEST_LOCALEDIR': meson.project_build_root() / 'po',
   'MALLOC_CHECK_': '2',
   'NO_AT_BRIDGE': '1',
   'PYTHONDEVMODE': '1',

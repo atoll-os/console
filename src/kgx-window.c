@@ -43,6 +43,14 @@
 #include "kgx-window.h"
 
 
+/* libadwaita 1.10 looks for the name of the close button of a dialog in the
+ * translations of the app */
+G_GNUC_UNUSED static const char *const close_button_strings[] = {
+  N_("Close"),
+  N_("Close the window"),
+};
+
+
 typedef struct _KgxWindowPrivate KgxWindowPrivate;
 struct _KgxWindowPrivate {
   KgxSettings          *settings;
@@ -461,6 +469,24 @@ breakpoint_unapplied (KgxWindow *self)
 }
 
 
+/* The buttons of the header bars are for a finger in a narrow window, also
+ * those of the tab overview and of the dialogs, which are in the window too.
+ * The window has the class from the start and loses it when wide: the other way
+ * round it would come after GTK measured the bars, about which GTK complains */
+static void
+wide_applied (KgxWindow *self)
+{
+  gtk_widget_remove_css_class (GTK_WIDGET (self), KGX_WINDOW_STYLE_TOUCH);
+}
+
+
+static void
+wide_unapplied (KgxWindow *self)
+{
+  gtk_widget_add_css_class (GTK_WIDGET (self), KGX_WINDOW_STYLE_TOUCH);
+}
+
+
 static void
 close_tab_activated (GtkWidget  *widget,
                      const char *action_name,
@@ -644,6 +670,8 @@ kgx_window_class_init (KgxWindowClass *klass)
   gtk_widget_class_bind_template_callback (widget_class, update_handheld);
   gtk_widget_class_bind_template_callback (widget_class, breakpoint_applied);
   gtk_widget_class_bind_template_callback (widget_class, breakpoint_unapplied);
+  gtk_widget_class_bind_template_callback (widget_class, wide_applied);
+  gtk_widget_class_bind_template_callback (widget_class, wide_unapplied);
 
   gtk_widget_class_bind_template_callback (widget_class, kgx_gtk_settings_for_display);
   gtk_widget_class_bind_template_callback (widget_class, kgx_text_or_fallback);
@@ -756,6 +784,10 @@ static const char *sheet_actions[] = {
 };
 
 
+/* The height of a window that has room for the whole main menu */
+#define MENU_POPOVER_MIN_HEIGHT 480
+
+
 static void
 sheet_action_activated (GSimpleAction *action,
                         GVariant      *parameter,
@@ -807,6 +839,19 @@ menu_sheet_closed (PrielMenuSheet *sheet,
 }
 
 
+/* A phone on its side is wide, but too low for the popover, most of all with the
+ * keyboard open: the popover keeps the few rows it began with. */
+static gboolean
+wants_menu_sheet (KgxWindow *self)
+{
+  KgxWindowPrivate *priv = kgx_window_get_instance_private (self);
+
+  return priv->handheld ||
+         (!priv->floating &&
+          gtk_widget_get_height (GTK_WIDGET (self)) < MENU_POPOVER_MIN_HEIGHT);
+}
+
+
 /* GTK calls this before each opening. Without a popover the button leaves it to us */
 static void
 create_main_menu (GtkMenuButton *button,
@@ -819,7 +864,7 @@ create_main_menu (GtkMenuButton *button,
   g_autoptr (GSimpleActionGroup) actions = NULL;
   AdwDialog *sheet;
 
-  if (!priv->handheld) {
+  if (!wants_menu_sheet (self)) {
     if (!gtk_menu_button_get_popover (button)) {
       gtk_menu_button_set_popover (button, priv->primary_menu_popover);
     }
@@ -849,6 +894,11 @@ kgx_window_init (KgxWindow *self)
   KgxWindowPrivate *priv = kgx_window_get_instance_private (self);
   GType drop_types[] = { GDK_TYPE_FILE_LIST, G_TYPE_STRING };
   g_autoptr (GtkWindowGroup) group = NULL;
+
+  #ifdef HAVE_PRIEL
+  /* The style of KGX_WINDOW_STYLE_TOUCH */
+  priel_init ();
+  #endif
 
   gtk_widget_init_template (GTK_WIDGET (self));
 
