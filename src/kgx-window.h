@@ -30,6 +30,7 @@ G_BEGIN_DECLS
 #define KGX_WINDOW_STYLE_RINGING "bell"
 #define KGX_WINDOW_STYLE_HANDHELD "handheld"
 #define KGX_WINDOW_STYLE_TOUCH "priel-touch"
+#define KGX_WINDOW_STYLE_LOW "low"
 
 
 #define KGX_TYPE_WINDOW (kgx_window_get_type ())

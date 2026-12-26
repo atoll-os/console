@@ -98,6 +98,9 @@ struct _KgxTerminal {
   gboolean    is_touch;
   double      press_x;
   double      press_y;
+
+  gboolean    placing_menu;
+  int         last_height;
 };
 
 
@@ -685,6 +688,24 @@ show_in_files_activated (KgxTerminal *self)
 }
 
 
+/* The keyboard closed below an open menu, which stays as low as it was. Only a
+ * menu with another layout is placed again, so move it by a pixel */
+static gboolean
+place_menu_again (gpointer user_data)
+{
+  GtkWidget *menu = vte_terminal_get_context_menu (user_data);
+  int x, y;
+
+  if (menu && gtk_widget_get_mapped (menu)) {
+    gtk_popover_get_offset (GTK_POPOVER (menu), &x, &y);
+    gtk_popover_set_offset (GTK_POPOVER (menu), x, !y);
+    gtk_popover_present (GTK_POPOVER (menu));
+  }
+
+  return G_SOURCE_REMOVE;
+}
+
+
 static void
 kgx_terminal_size_allocate (GtkWidget *widget,
                             int        width,
@@ -697,6 +718,17 @@ kgx_terminal_size_allocate (GtkWidget *widget,
   VteTerminal *term = VTE_TERMINAL (self);
 
   GTK_WIDGET_CLASS (kgx_terminal_parent_class)->size_allocate (widget, width, height, baseline);
+
+  if (height > self->last_height && self->last_height > 0) {
+    GtkWidget *menu = vte_terminal_get_context_menu (VTE_TERMINAL (self));
+
+    if (menu && gtk_widget_get_mapped (menu)) {
+      /* Once the window has its new size on the screen */
+      g_idle_add_full (G_PRIORITY_DEFAULT_IDLE, place_menu_again,
+                       g_object_ref (self), g_object_unref);
+    }
+  }
+  self->last_height = height;
 
   rows = vte_terminal_get_row_count (term);
   cols = vte_terminal_get_column_count (term);
@@ -807,6 +839,58 @@ setup_context_menu (KgxTerminal *self, VteEventContext *context)
   gtk_widget_action_set_enabled (GTK_WIDGET (self),
                                  "term.select-text",
                                  context && self->is_touch);
+}
+
+
+/* The padding of a menu, and its arrow */
+#define MENU_FRAME 24
+
+/* VTE has the menu of a long press above the finger, or below. On a phone on its
+ * side neither has room for it, and a finger does not scroll a menu: its last
+ * entries would be out of reach. Next to the finger it may use the whole height */
+static void
+context_menu_pointed (GtkPopover  *menu,
+                      GParamSpec  *pspec,
+                      KgxTerminal *self)
+{
+  GtkWidget *root = GTK_WIDGET (gtk_widget_get_root (GTK_WIDGET (self)));
+  GtkWidget *child;
+  graphene_point_t point;
+  GdkRectangle rect;
+  int width, height, room;
+
+  /* Only a menu opened by touch has an arrow */
+  if (self->placing_menu || !root ||
+      !gtk_popover_get_has_arrow (menu) ||
+      !gtk_popover_get_pointing_to (menu, &rect) ||
+      !gtk_widget_compute_point (GTK_WIDGET (self), root,
+                                 &GRAPHENE_POINT_INIT (rect.x, rect.y), &point)) {
+    return;
+  }
+
+  /* The menu itself has no size before it is visible */
+  child = gtk_popover_get_child (menu);
+  gtk_widget_measure (child, GTK_ORIENTATION_HORIZONTAL, -1,
+                      NULL, &width, NULL, NULL);
+  gtk_widget_measure (child, GTK_ORIENTATION_VERTICAL, width,
+                      NULL, &height, NULL, NULL);
+  width += MENU_FRAME;
+  height += MENU_FRAME;
+  room = gtk_widget_get_width (root) - width;
+
+  if (height <= MAX (point.y, gtk_widget_get_height (root) - point.y) || room < 0) {
+    return;
+  }
+
+  self->placing_menu = TRUE;
+  if (point.x > room && point.x < width) {
+    /* No room on either side of the finger */
+    rect.x -= point.x - room;
+    gtk_popover_set_has_arrow (menu, FALSE);
+    gtk_popover_set_pointing_to (menu, &rect);
+  }
+  gtk_popover_set_position (menu, GTK_POS_RIGHT);
+  self->placing_menu = FALSE;
 }
 
 
@@ -963,6 +1047,7 @@ kgx_terminal_class_init (KgxTerminalClass *klass)
   gtk_widget_class_bind_template_callback (widget_class, resolve_theme);
   gtk_widget_class_bind_template_callback (widget_class, location_changed);
   gtk_widget_class_bind_template_callback (widget_class, setup_context_menu);
+  gtk_widget_class_bind_template_callback (widget_class, context_menu_pointed);
   gtk_widget_class_bind_template_callback (widget_class, pressed);
   gtk_widget_class_bind_template_callback (widget_class, scroll);
   gtk_widget_class_bind_template_callback (widget_class, pinch_begin);

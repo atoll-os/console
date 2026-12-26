@@ -61,6 +61,7 @@ struct _KgxWindowPrivate {
   gboolean              translucent;
   gboolean              narrow;
   gboolean              handheld;
+  gboolean              low;
 
   gboolean              close_anyway;
 
@@ -69,6 +70,8 @@ struct _KgxWindowPrivate {
   GtkWidget            *zoom_controls;
   GtkWidget            *menu_button;
   GtkWidget            *primary_menu_popover;
+  GtkWidget            *tab_button;
+  GtkWidget            *new_tab_button;
   GtkWidget            *tab_bar;
   GtkWidget            *tab_overview;
   GtkWidget            *pages;
@@ -176,15 +179,88 @@ kgx_window_get_property (GObject    *object,
 }
 
 
+/* A window with room for a few rows only: what a keyboard on the screen leaves of
+ * a phone on its side */
+#define LOW_HEIGHT 200
+
+
+/* A button with the number of tabs, or a bar with all of them */
+static void
+update_tabs (KgxWindow *self)
+{
+  KgxWindowPrivate *priv = kgx_window_get_instance_private (self);
+  gboolean button = priv->narrow || priv->low;
+
+  gtk_widget_set_visible (priv->tab_button, button);
+  gtk_widget_set_visible (priv->new_tab_button, !button);
+  gtk_widget_set_visible (priv->tab_bar, !button);
+}
+
+
+static void
+measure_again (GtkWidget *widget)
+{
+  gtk_widget_queue_resize (widget);
+
+  for (GtkWidget *child = gtk_widget_get_first_child (widget);
+       child;
+       child = gtk_widget_get_next_sibling (child)) {
+    measure_again (child);
+  }
+}
+
+
+static void
+set_low (KgxWindow *self, gboolean low)
+{
+  KgxWindowPrivate *priv = kgx_window_get_instance_private (self);
+
+  if (priv->low == low) {
+    return;
+  }
+
+  priv->low = low;
+
+  if (low) {
+    gtk_widget_add_css_class (GTK_WIDGET (self), KGX_WINDOW_STYLE_LOW);
+  } else {
+    gtk_widget_remove_css_class (GTK_WIDGET (self), KGX_WINDOW_STYLE_LOW);
+  }
+
+  update_tabs (self);
+
+  /* GTK is about to allocate the window, and would do it with the sizes from
+   * before the class changed */
+  measure_again (GTK_WIDGET (self));
+}
+
+
+/* Not an AdwBreakpoint: one that applies takes the focus from the terminal, so the
+ * keyboard would close as soon as it opens */
+static void
+surface_height_changed (KgxWindow  *self,
+                        GParamSpec *pspec,
+                        GdkSurface *surface)
+{
+  set_low (self, gdk_surface_get_height (surface) < LOW_HEIGHT);
+}
+
+
 static void
 kgx_window_realize (GtkWidget *widget)
 {
   KgxWindowPrivate *priv = kgx_window_get_instance_private (KGX_WINDOW (widget));
+  GdkSurface *surface;
 
   GTK_WIDGET_CLASS (kgx_window_parent_class)->realize (widget);
 
-  g_binding_group_set_source (priv->surface_binds,
-                              gtk_native_get_surface (GTK_NATIVE (widget)));
+  surface = gtk_native_get_surface (GTK_NATIVE (widget));
+
+  g_binding_group_set_source (priv->surface_binds, surface);
+
+  g_signal_connect_object (surface, "notify::height",
+                           G_CALLBACK (surface_height_changed), widget,
+                           G_CONNECT_SWAPPED);
 }
 
 
@@ -444,6 +520,7 @@ breakpoint_applied (KgxWindow *self)
 
   priv->narrow = TRUE;
   update_handheld (self);
+  update_tabs (self);
 
   gtk_widget_action_set_enabled (GTK_WIDGET (self),
                                  "win.show-tabs-desktop",
@@ -462,6 +539,7 @@ breakpoint_unapplied (KgxWindow *self)
 
   priv->narrow = FALSE;
   update_handheld (self);
+  update_tabs (self);
 
   if (kgx_pages_count (KGX_PAGES (priv->pages)) > 0) {
     adw_tab_overview_set_open (ADW_TAB_OVERVIEW (priv->tab_overview), FALSE);
@@ -652,6 +730,8 @@ kgx_window_class_init (KgxWindowClass *klass)
   gtk_widget_class_bind_template_child_private (widget_class, KgxWindow, zoom_controls);
   gtk_widget_class_bind_template_child_private (widget_class, KgxWindow, menu_button);
   gtk_widget_class_bind_template_child_private (widget_class, KgxWindow, primary_menu_popover);
+  gtk_widget_class_bind_template_child_private (widget_class, KgxWindow, tab_button);
+  gtk_widget_class_bind_template_child_private (widget_class, KgxWindow, new_tab_button);
   gtk_widget_class_bind_template_child_private (widget_class, KgxWindow, tab_bar);
   gtk_widget_class_bind_template_child_private (widget_class, KgxWindow, tab_overview);
   gtk_widget_class_bind_template_child_private (widget_class, KgxWindow, pages);
