@@ -582,6 +582,82 @@ resize (GtkWidget *window, int width)
 }
 
 
+static void
+assert_target (GtkWidget *widget, int size)
+{
+  graphene_rect_t bounds;
+
+  g_assert_true (gtk_widget_compute_bounds (widget, widget, &bounds));
+  g_test_message ("%s: %gx%g", G_OBJECT_TYPE_NAME (widget), bounds.size.width, bounds.size.height);
+  g_assert_cmpfloat (bounds.size.width, >=, size);
+  g_assert_cmpfloat (bounds.size.height, ==, size);
+}
+
+
+/* The entry of the search bar, the cross in it and the two buttons after it */
+static void
+test_window_touch_search (void)
+{
+  g_autoptr (KgxApplication) app = g_object_new (KGX_TYPE_APPLICATION, NULL);
+  g_autoptr (KgxWindow) window =
+    g_object_ref (g_object_new (KGX_TYPE_WINDOW, NULL));
+  g_autoptr (GtkCssProvider) style = gtk_css_provider_new ();
+  GtkWidget *widget = GTK_WIDGET (window);
+  GtkWidget *tab = g_object_new (KGX_TYPE_TEST_TAB, "application", app, NULL);
+  GtkWidget *entry = GTK_WIDGET (gtk_widget_get_template_child (tab, KGX_TYPE_TAB, "search_entry"));
+  GtkWidget *bar = GTK_WIDGET (gtk_widget_get_template_child (tab, KGX_TYPE_TAB, "search_bar"));
+  GtkWidget *previous, *next, *clear;
+  int height;
+
+  gtk_css_provider_load_from_resource (style, KGX_APPLICATION_PATH "style.css");
+  gtk_style_context_add_provider_for_display (gtk_widget_get_display (widget),
+                                              GTK_STYLE_PROVIDER (style),
+                                              GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+
+  g_object_set (gtk_widget_get_settings (widget), "gtk-enable-animations", FALSE, NULL);
+
+  kgx_window_add_tab (window, KGX_TAB (tab));
+  gtk_window_set_default_size (GTK_WINDOW (window), 780, 600);
+  gtk_window_present (GTK_WINDOW (window));
+  g_object_set (window, "search-mode-enabled", TRUE, NULL);
+  gtk_editable_set_text (GTK_EDITABLE (entry), "text");
+  for (int i = 0; i < 100 && gtk_widget_get_height (bar) < 46; i++) {
+    g_usleep (10000);
+    kgx_test_flush_widget (widget);
+  }
+
+  previous = gtk_widget_get_next_sibling (entry);
+  next = gtk_widget_get_next_sibling (previous);
+  clear = gtk_widget_get_last_child (entry);
+  g_assert_true (GTK_IS_BUTTON (previous));
+  g_assert_true (GTK_IS_BUTTON (next));
+  g_assert_true (GTK_IS_IMAGE (clear));
+
+  assert_target (entry, 34);
+  assert_target (previous, 34);
+  assert_target (next, 34);
+  height = gtk_widget_get_height (bar);
+
+  resize (widget, 360);
+  assert_target (entry, 44);
+  assert_target (previous, 44);
+  assert_target (next, 44);
+  assert_target (clear, 44);
+  /* It looks as before */
+  g_assert_cmpint (gtk_widget_get_height (bar), ==, height);
+
+  resize (widget, 780);
+  assert_target (entry, 34);
+  assert_target (next, 34);
+
+  gtk_settings_reset_property (gtk_widget_get_settings (widget),
+                               "gtk-enable-animations");
+  gtk_style_context_remove_provider_for_display (gtk_widget_get_display (widget),
+                                                 GTK_STYLE_PROVIDER (style));
+  gtk_window_destroy (GTK_WINDOW (window));
+}
+
+
 /* A phone upright, on its side and upright again */
 static void
 test_window_touch (void)
@@ -1059,6 +1135,7 @@ main (int argc, char *argv[])
   g_test_add_func ("/kgx/window/menu-sheet", test_window_menu_sheet);
   g_test_add_func ("/kgx/window/menu-sheet-low", test_window_menu_sheet_low);
   g_test_add_func ("/kgx/window/touch", test_window_touch);
+  g_test_add_func ("/kgx/window/touch-search", test_window_touch_search);
   #endif
   g_test_add_func ("/kgx/window/translucent/direct", test_window_translucent_direct);
   g_test_add_func ("/kgx/window/translucent/derived", test_window_translucent_derived);

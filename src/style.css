@@ -88,6 +88,26 @@ kgx-tab .top-bar {
   outline-offset: -7px;
 }
 
+/* Nor does it know a search bar. The same again, with the cross in the entry */
+.priel-touch searchbar entry,
+.priel-touch searchbar button {
+  margin: -5px -3px;
+  border: 5px solid transparent;
+  border-radius: 14px;
+  background-clip: padding-box;
+  outline-offset: -1px;
+}
+
+.priel-touch searchbar entry:focus-within,
+.priel-touch searchbar button:focus:focus-visible {
+  outline-offset: -7px;
+}
+
+.priel-touch searchbar entry > image:last-child {
+  padding: 5px 14px;
+  margin: -5px -14px;
+}
+
 /* A phone on its side with the keyboard open: 114px with a text size of 150 % */
 .terminal-window.low windowtitle .subtitle {
   font-size: 0;
