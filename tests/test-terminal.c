@@ -87,6 +87,95 @@ test_terminal_text_at (void)
 }
 
 
+/* As VTE does it */
+static void
+point_menu (GtkPopover *menu, gboolean is_touch, int x, int y)
+{
+  gtk_popover_set_has_arrow (menu, is_touch);
+  gtk_popover_set_position (menu, is_touch ? GTK_POS_TOP : GTK_POS_BOTTOM);
+  gtk_popover_set_pointing_to (menu, &(GdkRectangle) { x, y, 0, 0 });
+}
+
+
+/* A menu that a finger cannot scroll has to fit in the window */
+static void
+test_terminal_menu_place (void)
+{
+  G_GNUC_UNUSED g_autoptr (KgxIgnoreDeprecation) ignore =
+    kgx_ignore_deprecation_new ("VteTerminal::window-title-changed", NULL);
+  g_autoptr (KgxSettings) settings = g_object_new (KGX_TYPE_SETTINGS, NULL);
+  KgxTerminal *terminal = g_object_new (KGX_TYPE_TERMINAL, "settings", settings, NULL);
+  GtkPopover *menu = GTK_POPOVER (vte_terminal_get_context_menu (VTE_TERMINAL (terminal)));
+  GtkWidget *window = g_object_new (GTK_TYPE_WINDOW,
+                                    "default-width", 780,
+                                    "default-height", 310,
+                                    "child", terminal,
+                                    NULL);
+  GdkRectangle rect;
+  int width, x, y, before;
+
+  gtk_window_present (GTK_WINDOW (window));
+  kgx_test_flush_widget (window);
+
+  gtk_widget_set_parent (GTK_WIDGET (menu), GTK_WIDGET (terminal));
+  gtk_widget_action_set_enabled (GTK_WIDGET (terminal), "term.open-link", TRUE);
+  gtk_widget_action_set_enabled (GTK_WIDGET (terminal), "term.copy-link", TRUE);
+  gtk_widget_action_set_enabled (GTK_WIDGET (terminal), "term.select-text", TRUE);
+  gtk_widget_action_set_enabled (GTK_WIDGET (terminal), "term.show-in-files", TRUE);
+  gtk_widget_measure (gtk_popover_get_child (menu), GTK_ORIENTATION_HORIZONTAL, -1,
+                      NULL, &width, NULL, NULL);
+
+  /* On its side: next to the finger */
+  point_menu (menu, TRUE, 100, 150);
+  g_assert_cmpint (gtk_popover_get_position (menu), ==, GTK_POS_RIGHT);
+  g_assert_true (gtk_popover_get_has_arrow (menu));
+
+  /* A mouse has a wheel */
+  point_menu (menu, FALSE, 100, 150);
+  g_assert_cmpint (gtk_popover_get_position (menu), ==, GTK_POS_BOTTOM);
+
+  /* No room next to the finger */
+  gtk_window_set_default_size (GTK_WINDOW (window), width * 3 / 2, 310);
+  for (int i = 0; i < 100 && gtk_widget_get_width (window) > width * 2; i++) {
+    g_usleep (10000);
+    kgx_test_flush_widget (window);
+  }
+  point_menu (menu, TRUE, gtk_widget_get_width (window) / 2, 150);
+  g_assert_cmpint (gtk_popover_get_position (menu), ==, GTK_POS_RIGHT);
+  g_assert_false (gtk_popover_get_has_arrow (menu));
+  g_assert_true (gtk_popover_get_pointing_to (menu, &rect));
+  g_assert_cmpint (rect.x + width, <=, gtk_widget_get_width (window));
+
+  /* Upright there is room above or below */
+  gtk_window_set_default_size (GTK_WINDOW (window), width * 3 / 2, 700);
+  for (int i = 0; i < 100 && gtk_widget_get_height (window) < 680; i++) {
+    g_usleep (10000);
+    kgx_test_flush_widget (window);
+  }
+  point_menu (menu, TRUE, 100, 150);
+  g_assert_cmpint (gtk_popover_get_position (menu), ==, GTK_POS_TOP);
+  g_assert_true (gtk_popover_get_has_arrow (menu));
+
+  /* The keyboard closes below the open menu: place it again */
+  gtk_popover_popup (menu);
+  kgx_test_flush_widget (window);
+  g_assert_true (gtk_widget_get_mapped (GTK_WIDGET (menu)));
+  gtk_popover_get_offset (menu, &x, &before);
+  y = before;
+  gtk_window_set_default_size (GTK_WINDOW (window), width * 3 / 2, 750);
+  for (int i = 0; i < 100 && y == before; i++) {
+    g_usleep (10000);
+    kgx_test_flush_widget (window);
+    gtk_popover_get_offset (menu, &x, &y);
+  }
+  g_assert_cmpint (y, !=, before);
+  gtk_popover_popdown (menu);
+
+  gtk_widget_unparent (GTK_WIDGET (menu));
+  gtk_window_destroy (GTK_WINDOW (window));
+}
+
+
 int
 main (int argc, char *argv[])
 {
@@ -97,6 +186,7 @@ main (int argc, char *argv[])
   g_type_ensure (KGX_TYPE_WINDOW);
 
   g_test_add_func ("/kgx/terminal/text-at", test_terminal_text_at);
+  g_test_add_func ("/kgx/terminal/menu-place", test_terminal_menu_place);
 
   return g_test_run ();
 }
