@@ -88,6 +88,20 @@ kgx-tab .top-bar {
   outline-offset: -7px;
 }
 
+/* A phone on its side with the keyboard open: 114px with a text size of 150 % */
+.terminal-window.low windowtitle .subtitle {
+  font-size: 0;
+}
+
+.terminal-window.low searchbar > revealer > box {
+  padding-top: 2px;
+  padding-bottom: 2px;
+}
+
+.terminal-window.low scrollbar.vertical slider {
+  min-height: 10px;
+}
+
 .terminal-window.handheld popover.menu modelbutton {
   min-height: 44px;
 }

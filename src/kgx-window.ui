@@ -63,10 +63,11 @@
     <signal name="notify::fullscreened" handler="fullscreened_changed" swapped="yes" />
     <signal name="notify::floating" handler="update_handheld" swapped="yes" />
     <property name="width-request">360</property>
-    <property name="height-request">130</property>
+    <property name="height-request">110</property>
     <property name="content">
       <object class="AdwTabOverview" id="tab_overview">
-        <property name="enable-new-tab">True</property>
+        <property name="enable-new-tab" bind-source="tab_overview" bind-property="open"
+          bind-flags="sync-create" />
         <property name="view" bind-source="pages" bind-property="tab-view" bind-flags="sync-create" />
         <property name="inverted" bind-source="tab_bar" bind-property="inverted"
           bind-flags="sync-create" />
@@ -301,9 +302,6 @@
     <child>
       <object class="AdwBreakpoint">
         <condition>max-width: 400px</condition>
-        <setter object="tab_button" property="visible">True</setter>
-        <setter object="new_tab_button" property="visible">False</setter>
-        <setter object="tab_bar" property="visible">False</setter>
         <signal name="apply" handler="breakpoint_applied" swapped="yes" />
         <signal name="unapply" handler="breakpoint_unapplied" swapped="yes" />
       </object>

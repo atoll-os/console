@@ -251,51 +251,27 @@ test_window_handheld (void)
 }
 
 
-/* What the keyboard leaves of a phone on its side. A window that needs more has its
- * last lines, where one types, under the keyboard */
 static void
-test_window_low (void)
+resize_height (GtkWidget *window, int height)
 {
-  g_autoptr (KgxApplication) app = g_object_new (KGX_TYPE_APPLICATION, NULL);
-  g_autoptr (KgxWindow) window =
-    g_object_ref (g_object_new (KGX_TYPE_WINDOW, NULL));
-  GtkWidget *tab = g_object_new (KGX_TYPE_TEST_TAB, "application", app, NULL);
-  GtkWidget *terminal = gtk_scrolled_window_new ();
-  GtkWidget *stack = GTK_WIDGET (gtk_widget_get_template_child (tab, KGX_TYPE_TAB, "stack"));
-  GtkWidget *content = adw_application_window_get_content (ADW_APPLICATION_WINDOW (window));
-  int minimum;
-
-  gtk_stack_add_child (GTK_STACK (stack), terminal);
-  gtk_stack_set_visible_child (GTK_STACK (stack), terminal);
-  kgx_window_add_tab (window, KGX_TAB (tab));
-  gtk_window_present (GTK_WINDOW (window));
-  kgx_test_flush_widget (GTK_WIDGET (window));
-
-  gtk_widget_measure (GTK_WIDGET (window), GTK_ORIENTATION_VERTICAL, -1, &minimum, NULL, NULL, NULL);
-  g_assert_cmpint (minimum, <=, 130);
-  gtk_widget_measure (content, GTK_ORIENTATION_VERTICAL, -1, &minimum, NULL, NULL, NULL);
-  g_assert_cmpint (minimum, <=, 130);
-
-  gtk_window_destroy (GTK_WINDOW (window));
+  gtk_window_set_default_size (GTK_WINDOW (window), 780, height);
+  for (int i = 0; i < 200 && ABS (gtk_widget_get_height (window) - height) > 20; i++) {
+    g_usleep (10000);
+    kgx_test_flush_widget (window);
+  }
+  g_assert_cmpint (ABS (gtk_widget_get_height (window) - height), <=, 20);
+  kgx_test_flush_widget (window);
 }
 
 
-#ifdef HAVE_PRIEL
-static gboolean
-has_action (GMenuModel *model, const char *name)
+static int
+minimum_height (GtkWidget *widget)
 {
-  for (int i = 0; i < g_menu_model_get_n_items (model); i++) {
-    g_autoptr (GMenuModel) section =
-      g_menu_model_get_item_link (model, i, G_MENU_LINK_SECTION);
-    g_autofree char *action = NULL;
+  int minimum;
 
-    g_menu_model_get_item_attribute (model, i, G_MENU_ATTRIBUTE_ACTION, "s", &action);
-    if (g_strcmp0 (action, name) == 0 || (section && has_action (section, name))) {
-      return TRUE;
-    }
-  }
+  gtk_widget_measure (widget, GTK_ORIENTATION_VERTICAL, -1, &minimum, NULL, NULL, NULL);
 
-  return FALSE;
+  return minimum;
 }
 
 
@@ -317,6 +293,122 @@ find_label (GtkWidget *widget, const char *text)
   }
 
   return NULL;
+}
+
+
+/* What the keyboard leaves of a phone on its side: 130px, and 114px with a text
+ * size of 150 %. A window that needs more has its last lines, where one types,
+ * under the keyboard, or its header bar out of sight */
+static void
+test_window_low (void)
+{
+  g_autoptr (KgxApplication) app = g_object_new (KGX_TYPE_APPLICATION, NULL);
+  g_autoptr (KgxWindow) window =
+    g_object_ref (g_object_new (KGX_TYPE_WINDOW, NULL));
+  g_autoptr (GtkCssProvider) style = gtk_css_provider_new ();
+  g_autoptr (GFile) path = g_file_new_for_path ("/tmp");
+  GtkSettings *settings = gtk_settings_get_default ();
+  GtkWidget *widget = GTK_WIDGET (window);
+  GtkWidget *content = adw_application_window_get_content (ADW_APPLICATION_WINDOW (window));
+  GtkWidget *overview = GTK_WIDGET (gtk_widget_get_template_child (widget, KGX_TYPE_WINDOW, "tab_overview"));
+  GtkWidget *tab_button = GTK_WIDGET (gtk_widget_get_template_child (widget, KGX_TYPE_WINDOW, "tab_button"));
+  GtkWidget *tab_bar = GTK_WIDGET (gtk_widget_get_template_child (widget, KGX_TYPE_WINDOW, "tab_bar"));
+  GtkWidget *entry = NULL;
+
+  gtk_css_provider_load_from_resource (style, KGX_APPLICATION_PATH "style.css");
+  gtk_style_context_add_provider_for_display (gtk_widget_get_display (widget),
+                                              GTK_STYLE_PROVIDER (style),
+                                              GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+
+  g_object_set (settings, "gtk-enable-animations", FALSE, NULL);
+
+  /* Two tabs: a bar with them would take a third of the room */
+  for (int i = 0; i < 2; i++) {
+    GtkWidget *tab = g_object_new (KGX_TYPE_TEST_TAB,
+                                   "application", app,
+                                   "tab-title", "vim",
+                                   "tab-path", path,
+                                   NULL);
+    GtkWidget *stack = GTK_WIDGET (gtk_widget_get_template_child (tab, KGX_TYPE_TAB, "stack"));
+    GtkWidget *terminal = gtk_scrolled_window_new ();
+
+    gtk_stack_add_child (GTK_STACK (stack), terminal);
+    gtk_stack_set_visible_child (GTK_STACK (stack), terminal);
+    kgx_window_add_tab (window, KGX_TAB (tab));
+    entry = GTK_WIDGET (gtk_widget_get_template_child (tab, KGX_TYPE_TAB, "search_entry"));
+  }
+
+  gtk_window_set_default_size (GTK_WINDOW (window), 780, 330);
+  gtk_window_present (GTK_WINDOW (window));
+  kgx_test_flush_widget (widget);
+  g_assert_false (gtk_widget_has_css_class (widget, "low"));
+  g_assert_false (gtk_widget_get_visible (tab_button));
+  g_assert_true (gtk_widget_get_visible (tab_bar));
+
+  g_object_set (window, "search-mode-enabled", TRUE, NULL);
+  gtk_widget_grab_focus (entry);
+  kgx_test_flush_widget (widget);
+  g_assert_true (gtk_widget_is_ancestor (gtk_window_get_focus (GTK_WINDOW (window)), entry));
+
+  /* X11 takes a few pixels away */
+  resize_height (widget, 140);
+  g_assert_true (gtk_widget_has_css_class (widget, "low"));
+  g_assert_true (gtk_widget_get_visible (tab_button));
+  g_assert_false (gtk_widget_get_visible (tab_bar));
+  g_assert_cmpint (minimum_height (widget), <=, 114);
+  g_assert_cmpint (minimum_height (content), <=, 130);
+
+  g_object_set (settings, "gtk-xft-dpi", 144 * PANGO_SCALE, NULL);
+  for (int i = 0; i < 100 && minimum_height (content) > 114; i++) {
+    g_usleep (10000);
+    kgx_test_flush_widget (widget);
+  }
+  g_assert_cmpint (minimum_height (content), <=, 114);
+  /* With a taller font than here the directory is what does not fit */
+  g_assert_cmpint (minimum_height (find_label (widget, "/tmp")), <=, 1);
+
+  /* The keyboard closes when the entry loses the focus */
+  g_assert_true (gtk_widget_is_ancestor (gtk_window_get_focus (GTK_WINDOW (window)), entry));
+
+  /* The button for a new tab is there with the overview only */
+  g_assert_false (adw_tab_overview_get_enable_new_tab (ADW_TAB_OVERVIEW (overview)));
+
+  gtk_settings_reset_property (settings, "gtk-xft-dpi");
+  resize_height (widget, 330);
+  for (int i = 0; i < 100 && gtk_widget_has_css_class (widget, "low"); i++) {
+    g_usleep (10000);
+    kgx_test_flush_widget (widget);
+  }
+  g_assert_false (gtk_widget_has_css_class (widget, "low"));
+  g_assert_false (gtk_widget_get_visible (tab_button));
+  g_assert_true (gtk_widget_get_visible (tab_bar));
+  adw_tab_overview_set_open (ADW_TAB_OVERVIEW (overview), TRUE);
+  g_assert_true (adw_tab_overview_get_enable_new_tab (ADW_TAB_OVERVIEW (overview)));
+  adw_tab_overview_set_open (ADW_TAB_OVERVIEW (overview), FALSE);
+
+  gtk_settings_reset_property (settings, "gtk-enable-animations");
+  gtk_style_context_remove_provider_for_display (gtk_widget_get_display (widget),
+                                                 GTK_STYLE_PROVIDER (style));
+  gtk_window_destroy (GTK_WINDOW (window));
+}
+
+
+#ifdef HAVE_PRIEL
+static gboolean
+has_action (GMenuModel *model, const char *name)
+{
+  for (int i = 0; i < g_menu_model_get_n_items (model); i++) {
+    g_autoptr (GMenuModel) section =
+      g_menu_model_get_item_link (model, i, G_MENU_LINK_SECTION);
+    g_autofree char *action = NULL;
+
+    g_menu_model_get_item_attribute (model, i, G_MENU_ATTRIBUTE_ACTION, "s", &action);
+    if (g_strcmp0 (action, name) == 0 || (section && has_action (section, name))) {
+      return TRUE;
+    }
+  }
+
+  return FALSE;
 }
 
 
