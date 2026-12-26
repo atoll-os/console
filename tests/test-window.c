@@ -250,6 +250,35 @@ test_window_handheld (void)
 }
 
 
+/* What the keyboard leaves of a phone on its side. A window that needs more has its
+ * last lines, where one types, under the keyboard */
+static void
+test_window_low (void)
+{
+  g_autoptr (KgxApplication) app = g_object_new (KGX_TYPE_APPLICATION, NULL);
+  g_autoptr (KgxWindow) window =
+    g_object_ref (g_object_new (KGX_TYPE_WINDOW, NULL));
+  GtkWidget *tab = g_object_new (KGX_TYPE_TEST_TAB, "application", app, NULL);
+  GtkWidget *terminal = gtk_scrolled_window_new ();
+  GtkWidget *stack = GTK_WIDGET (gtk_widget_get_template_child (tab, KGX_TYPE_TAB, "stack"));
+  GtkWidget *content = adw_application_window_get_content (ADW_APPLICATION_WINDOW (window));
+  int minimum;
+
+  gtk_stack_add_child (GTK_STACK (stack), terminal);
+  gtk_stack_set_visible_child (GTK_STACK (stack), terminal);
+  kgx_window_add_tab (window, KGX_TAB (tab));
+  gtk_window_present (GTK_WINDOW (window));
+  kgx_test_flush_widget (GTK_WIDGET (window));
+
+  gtk_widget_measure (GTK_WIDGET (window), GTK_ORIENTATION_VERTICAL, -1, &minimum, NULL, NULL, NULL);
+  g_assert_cmpint (minimum, <=, 130);
+  gtk_widget_measure (content, GTK_ORIENTATION_VERTICAL, -1, &minimum, NULL, NULL, NULL);
+  g_assert_cmpint (minimum, <=, 130);
+
+  gtk_window_destroy (GTK_WINDOW (window));
+}
+
+
 #ifdef HAVE_PRIEL
 static gboolean
 has_action (GMenuModel *model, const char *name)
@@ -336,6 +365,45 @@ test_window_menu_sheet (void)
   g_assert_null (adw_application_window_get_visible_dialog (ADW_APPLICATION_WINDOW (window)));
   g_assert_true (GTK_WIDGET (gtk_menu_button_get_popover (GTK_MENU_BUTTON (button))) == popover);
   g_assert_true (gtk_widget_get_visible (popover));
+  gtk_menu_button_popdown (GTK_MENU_BUTTON (button));
+
+  gtk_window_destroy (GTK_WINDOW (window));
+}
+
+
+/* A phone on its side: wide, and too low for the popover */
+static void
+test_window_menu_sheet_low (void)
+{
+  g_autoptr (KgxApplication) app = g_object_new (KGX_TYPE_APPLICATION, NULL);
+  g_autoptr (KgxWindow) window =
+    g_object_ref (g_object_new (KGX_TYPE_WINDOW, NULL));
+  GtkWidget *button;
+  AdwDialog *sheet;
+  gboolean handheld;
+
+  button = GTK_WIDGET (gtk_widget_get_template_child (GTK_WIDGET (window), KGX_TYPE_WINDOW, "menu_button"));
+
+  gtk_window_set_default_size (GTK_WINDOW (window), 780, 328);
+  gtk_window_present (GTK_WINDOW (window));
+  kgx_test_flush_widget (GTK_WIDGET (window));
+  g_object_set (window, "floating", FALSE, NULL);
+  kgx_test_flush_widget (GTK_WIDGET (window));
+  g_object_get (window, "handheld", &handheld, NULL);
+  g_assert_false (handheld);
+
+  gtk_menu_button_popup (GTK_MENU_BUTTON (button));
+  kgx_test_flush_widget (GTK_WIDGET (window));
+  sheet = adw_application_window_get_visible_dialog (ADW_APPLICATION_WINDOW (window));
+  g_assert_true (PRIEL_IS_MENU_SHEET (sheet));
+  adw_dialog_force_close (sheet);
+  kgx_test_flush_widget (GTK_WIDGET (window));
+
+  /* A desktop's window keeps the popover, however low it is */
+  g_object_set (window, "floating", TRUE, NULL);
+  gtk_menu_button_popup (GTK_MENU_BUTTON (button));
+  g_assert_null (adw_application_window_get_visible_dialog (ADW_APPLICATION_WINDOW (window)));
+  g_assert_nonnull (gtk_menu_button_get_popover (GTK_MENU_BUTTON (button)));
   gtk_menu_button_popdown (GTK_MENU_BUTTON (button));
 
   gtk_window_destroy (GTK_WINDOW (window));
@@ -753,8 +821,10 @@ main (int argc, char *argv[])
   g_test_add_func ("/kgx/window/search-mode", test_window_search_mode);
   g_test_add_func ("/kgx/window/floating", test_window_floating);
   g_test_add_func ("/kgx/window/handheld", test_window_handheld);
+  g_test_add_func ("/kgx/window/low", test_window_low);
   #ifdef HAVE_PRIEL
   g_test_add_func ("/kgx/window/menu-sheet", test_window_menu_sheet);
+  g_test_add_func ("/kgx/window/menu-sheet-low", test_window_menu_sheet_low);
   #endif
   g_test_add_func ("/kgx/window/translucent/direct", test_window_translucent_direct);
   g_test_add_func ("/kgx/window/translucent/derived", test_window_translucent_derived);

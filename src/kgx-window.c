@@ -764,6 +764,10 @@ static const char *sheet_actions[] = {
 };
 
 
+/* The height of a window that has room for the whole main menu */
+#define MENU_POPOVER_MIN_HEIGHT 480
+
+
 static void
 sheet_action_activated (GSimpleAction *action,
                         GVariant      *parameter,
@@ -815,6 +819,19 @@ menu_sheet_closed (PrielMenuSheet *sheet,
 }
 
 
+/* A phone on its side is wide, but too low for the popover, most of all with the
+ * keyboard open: the popover keeps the few rows it began with. */
+static gboolean
+wants_menu_sheet (KgxWindow *self)
+{
+  KgxWindowPrivate *priv = kgx_window_get_instance_private (self);
+
+  return priv->handheld ||
+         (!priv->floating &&
+          gtk_widget_get_height (GTK_WIDGET (self)) < MENU_POPOVER_MIN_HEIGHT);
+}
+
+
 /* GTK calls this before each opening. Without a popover the button leaves it to us */
 static void
 create_main_menu (GtkMenuButton *button,
@@ -827,7 +844,7 @@ create_main_menu (GtkMenuButton *button,
   g_autoptr (GSimpleActionGroup) actions = NULL;
   AdwDialog *sheet;
 
-  if (!priv->handheld) {
+  if (!wants_menu_sheet (self)) {
     if (!gtk_menu_button_get_popover (button)) {
       gtk_menu_button_set_popover (button, priv->primary_menu_popover);
     }
