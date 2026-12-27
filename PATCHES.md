@@ -16,14 +16,16 @@ there is done by hand, not by an agent.
 | po: German words as in Atoll's other apps | Atoll | carried; "Close" goes once libadwaita asks its own translations |
 | window: Fit above the keyboard of a phone sideways | Atoll | carried |
 | window: Header bar buttons with Priel's touch style | Atoll, with Priel 0.0.9 | carried; the rule for `tabbutton` goes once Priel has it |
-| window: Fit above the keyboard with large text | Atoll | carried; needed until libadwaita keeps the focus when a breakpoint applies |
+| window: Fit above the keyboard with large text | Atoll | carried; needed until libadwaita keeps the focus when a breakpoint applies ([atoll#362](https://github.com/atoll-os/atoll/issues/362)) |
 | style: Search bar for a finger | Atoll, with Priel 0.0.9 | carried; goes once Priel's class covers a search bar |
 | terminal: Whole context menu on a low screen | Atoll | carried |
+| terminal: Tell the input method of an early focus | Atoll | carried; goes once VTE does it when it is realized |
+| po: Shorter German words for links | Atoll | carried |
 | docs: List Atoll's patches | Atoll | stays here |
 
 `meson test` covers them: `settings` (pinch), `window` (when the bar moves, the menu sheet, the height
 above a keyboard, the buttons and the search bar for a finger), `select-dialog` and `terminal` (the text to select from,
-the word under the finger, where the context menu opens), `words` (German: the close button, the labels at 150 %).
+the word under the finger, where the context menu opens, the keyboard in a new tab), `words` (German: the close button, the labels and the context menu at 150 %).
 
 ## Needs a patched VTE
 
