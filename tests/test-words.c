@@ -28,7 +28,11 @@
 
 #include <adwaita.h>
 
+#include "kgx-ignore-deprecations.h"
 #include "kgx-select-dialog.h"
+#include "kgx-settings.h"
+#include "kgx-terminal.h"
+#include "kgx-window.h"
 #include "kgx-test-gtk-utils.h"
 
 
@@ -140,6 +144,45 @@ test_words_large_text (void)
 }
 
 
+/* The menu of a long press on a link, upright on the same phone */
+static void
+test_words_context_menu (void)
+{
+  G_GNUC_UNUSED g_autoptr (KgxIgnoreDeprecation) ignore =
+    kgx_ignore_deprecation_new ("VteTerminal::window-title-changed", NULL);
+  g_autoptr (KgxSettings) kgx_settings = NULL;
+  GtkSettings *settings = gtk_settings_get_default ();
+  GtkWidget *terminal, *menu;
+  int width;
+
+  if (g_strcmp0 (dgettext ("libadwaita", "Close"), "Schließen") != 0) {
+    g_test_skip ("No German here");
+    return;
+  }
+
+  g_object_set (settings, "gtk-xft-dpi", 144 * PANGO_SCALE, NULL);
+
+  kgx_settings = g_object_new (KGX_TYPE_SETTINGS, NULL);
+  terminal = g_object_ref_sink (g_object_new (KGX_TYPE_TERMINAL, "settings", kgx_settings, NULL));
+  menu = vte_terminal_get_context_menu (VTE_TERMINAL (terminal));
+  gtk_widget_set_parent (menu, terminal);
+  gtk_widget_action_set_enabled (terminal, "term.open-link", TRUE);
+  gtk_widget_action_set_enabled (terminal, "term.copy-link", TRUE);
+  gtk_widget_action_set_enabled (terminal, "term.select-text", TRUE);
+  gtk_widget_action_set_enabled (terminal, "term.show-in-files", TRUE);
+
+  gtk_widget_measure (gtk_popover_get_child (GTK_POPOVER (menu)),
+                      GTK_ORIENTATION_HORIZONTAL, -1, NULL, &width, NULL, NULL);
+  g_test_message ("menu: %d", width);
+  g_assert_cmpint (width, >, 200);
+  g_assert_cmpint (width, <=, 340);
+
+  gtk_widget_unparent (menu);
+  g_object_unref (terminal);
+  gtk_settings_reset_property (settings, "gtk-xft-dpi");
+}
+
+
 int
 main (int argc, char *argv[])
 {
@@ -157,8 +200,12 @@ main (int argc, char *argv[])
   g_test_init (&argc, &argv, NULL);
   adw_init ();
 
+  /* The template of the terminal looks it up by name */
+  g_type_ensure (KGX_TYPE_WINDOW);
+
   g_test_add_func ("/kgx/words/close-button", test_words_close_button);
   g_test_add_func ("/kgx/words/large-text", test_words_large_text);
+  g_test_add_func ("/kgx/words/context-menu", test_words_context_menu);
 
   return g_test_run ();
 }
