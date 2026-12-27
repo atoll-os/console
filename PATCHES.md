@@ -21,6 +21,7 @@ there is done by hand, not by an agent.
 | terminal: Whole context menu on a low screen | Atoll | carried |
 | terminal: Tell the input method of an early focus | Atoll | carried; goes once VTE does it when it is realized |
 | po: Shorter German words for links | Atoll | carried |
+| tests: Early focus without the active window | Atoll | carried, with the one it tests |
 | docs: List Atoll's patches | Atoll | stays here |
 
 `meson test` covers them: `settings` (pinch), `window` (when the bar moves, the menu sheet, the height
