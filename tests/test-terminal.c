@@ -176,9 +176,84 @@ test_terminal_menu_place (void)
 }
 
 
+static gboolean im_focus;
+
+
+static void
+im_focus_in (GtkIMContext *context)
+{
+  im_focus = TRUE;
+}
+
+
+static void
+im_focus_out (GtkIMContext *context)
+{
+  im_focus = FALSE;
+}
+
+
+/* A new tab gives its terminal the focus before it shows it. Without the focus of
+ * the input method too, the keyboard on the screen does not open for it */
+static void
+test_terminal_early_focus (void)
+{
+  G_GNUC_UNUSED g_autoptr (KgxIgnoreDeprecation) ignore =
+    kgx_ignore_deprecation_new ("VteTerminal::window-title-changed", NULL);
+  g_autoptr (KgxSettings) settings = g_object_new (KGX_TYPE_SETTINGS, NULL);
+  GtkIMContextClass *klass = g_type_class_ref (GTK_TYPE_IM_CONTEXT_SIMPLE);
+  GtkWidget *terminal = g_object_new (KGX_TYPE_TERMINAL, "settings", settings, NULL);
+  GtkWidget *loading = gtk_label_new ("Loading");
+  GtkWidget *stack = gtk_stack_new ();
+  GtkWidget *window = g_object_new (GTK_TYPE_WINDOW,
+                                    "default-width", 360,
+                                    "default-height", 300,
+                                    "child", stack,
+                                    NULL);
+
+  klass->focus_in = im_focus_in;
+  klass->focus_out = im_focus_out;
+
+  gtk_stack_add_child (GTK_STACK (stack), loading);
+  gtk_stack_add_child (GTK_STACK (stack), terminal);
+  gtk_window_present (GTK_WINDOW (window));
+  for (int i = 0; i < 100 && !gtk_window_is_active (GTK_WINDOW (window)); i++) {
+    g_usleep (10000);
+    kgx_test_flush_widget (window);
+  }
+  g_assert_true (gtk_window_is_active (GTK_WINDOW (window)));
+
+  gtk_widget_grab_focus (terminal);
+  g_assert_true (gtk_widget_has_focus (terminal));
+  g_assert_false (gtk_widget_get_realized (terminal));
+  g_assert_false (im_focus);
+
+  gtk_stack_set_visible_child (GTK_STACK (stack), terminal);
+  kgx_test_flush_widget (window);
+  g_assert_true (gtk_widget_has_focus (terminal));
+  g_assert_true (im_focus);
+
+  /* To another tab and back */
+  gtk_stack_set_visible_child (GTK_STACK (stack), loading);
+  gtk_window_set_focus (GTK_WINDOW (window), NULL);
+  kgx_test_flush_widget (window);
+  g_assert_false (im_focus);
+  gtk_stack_set_visible_child (GTK_STACK (stack), terminal);
+  gtk_widget_grab_focus (terminal);
+  kgx_test_flush_widget (window);
+  g_assert_true (im_focus);
+
+  gtk_window_destroy (GTK_WINDOW (window));
+  g_type_class_unref (klass);
+}
+
+
 int
 main (int argc, char *argv[])
 {
+  /* The one that the test counts for */
+  g_setenv ("GTK_IM_MODULE", "gtk-im-context-simple", TRUE);
+
   gtk_test_init (&argc, &argv, NULL);
   adw_init ();
 
@@ -187,6 +262,7 @@ main (int argc, char *argv[])
 
   g_test_add_func ("/kgx/terminal/text-at", test_terminal_text_at);
   g_test_add_func ("/kgx/terminal/menu-place", test_terminal_menu_place);
+  g_test_add_func ("/kgx/terminal/early-focus", test_terminal_early_focus);
 
   return g_test_run ();
 }

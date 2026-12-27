@@ -496,15 +496,15 @@ msgstr ""
 "Beim Verarbeiten der Zwischenablage ist ein unerwarteter Fehler aufgetreten. "
 "Bitte teilen Sie folgende Informationen, sollten Sie den Fehler melden."
 
-# Link in Klammern zum besseren Verständnis.
+# Kurz, damit das Menü auf ein Telefon passt.
 #: src/kgx-terminal.ui:7
 msgid "_Open Link"
-msgstr "Verweis (Link) ö_ffnen"
+msgstr "Link ö_ffnen"
 
-# Link in Klammern zum besseren Verständnis.
+# Kurz, damit das Menü auf ein Telefon passt.
 #: src/kgx-terminal.ui:12
 msgid "Copy _Link Address"
-msgstr "_Verweisadresse (Linkadresse) kopieren"
+msgstr "_Linkadresse kopieren"
 
 #: src/kgx-terminal.ui:19
 msgid "_Copy"

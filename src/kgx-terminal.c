@@ -688,6 +688,21 @@ show_in_files_activated (KgxTerminal *self)
 }
 
 
+/* A new tab focuses its terminal while the page for loading is still there. VTE has
+ * no input method before it is realized, and does not catch up: the keyboard on the
+ * screen would never know of it. So have the focus once more */
+static void
+kgx_terminal_realize (GtkWidget *widget)
+{
+  GTK_WIDGET_CLASS (kgx_terminal_parent_class)->realize (widget);
+
+  if (gtk_widget_is_focus (widget)) {
+    gtk_root_set_focus (gtk_widget_get_root (widget), NULL);
+    gtk_widget_grab_focus (widget);
+  }
+}
+
+
 /* The keyboard closed below an open menu, which stays as low as it was. Only a
  * menu with another layout is placed again, so move it by a pixel */
 static gboolean
@@ -986,6 +1001,7 @@ kgx_terminal_class_init (KgxTerminalClass *klass)
   object_class->set_property = kgx_terminal_set_property;
   object_class->get_property = kgx_terminal_get_property;
 
+  widget_class->realize = kgx_terminal_realize;
   widget_class->size_allocate = kgx_terminal_size_allocate;
   widget_class->query_tooltip = kgx_terminal_query_tooltip;
 
