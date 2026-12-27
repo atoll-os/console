@@ -217,30 +217,28 @@ test_terminal_early_focus (void)
   gtk_stack_add_child (GTK_STACK (stack), loading);
   gtk_stack_add_child (GTK_STACK (stack), terminal);
   gtk_window_present (GTK_WINDOW (window));
-  for (int i = 0; i < 100 && !gtk_window_is_active (GTK_WINDOW (window)); i++) {
-    g_usleep (10000);
-    kgx_test_flush_widget (window);
-  }
-  g_assert_true (gtk_window_is_active (GTK_WINDOW (window)));
+  kgx_test_flush_widget (window);
+  g_assert_true (gtk_widget_get_mapped (loading));
 
+  /* From here on without a main loop: the window of another test on the same X
+   * server may make this one inactive or active at any time, and GTK tells the
+   * terminal of both as of a change of the focus */
   gtk_widget_grab_focus (terminal);
-  g_assert_true (gtk_widget_has_focus (terminal));
+  g_assert_true (gtk_widget_is_focus (terminal));
   g_assert_false (gtk_widget_get_realized (terminal));
   g_assert_false (im_focus);
 
   gtk_stack_set_visible_child (GTK_STACK (stack), terminal);
-  kgx_test_flush_widget (window);
-  g_assert_true (gtk_widget_has_focus (terminal));
+  g_assert_true (gtk_widget_get_realized (terminal));
+  g_assert_true (gtk_widget_is_focus (terminal));
   g_assert_true (im_focus);
 
   /* To another tab and back */
   gtk_stack_set_visible_child (GTK_STACK (stack), loading);
   gtk_window_set_focus (GTK_WINDOW (window), NULL);
-  kgx_test_flush_widget (window);
   g_assert_false (im_focus);
   gtk_stack_set_visible_child (GTK_STACK (stack), terminal);
   gtk_widget_grab_focus (terminal);
-  kgx_test_flush_widget (window);
   g_assert_true (im_focus);
 
   gtk_window_destroy (GTK_WINDOW (window));
